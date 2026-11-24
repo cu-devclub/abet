@@ -36,7 +36,7 @@ export interface SummaryItem {
 /** Non-zero summary counters in a stable display order. */
 export function summaryItems(summary: ImportSummary): SummaryItem[] {
   const items: SummaryItem[] = [
-    { key: 'rows', label: 'CSV rows', value: summary.rows, tone: 'gray' },
+    { key: 'rows', label: 'File rows', value: summary.rows, tone: 'gray' },
     { key: 'courses_create', label: 'Courses to create', value: summary.courses_create, tone: 'green' },
     { key: 'courses_update', label: 'Courses renamed', value: summary.courses_update, tone: 'blue' },
     { key: 'courses_keep', label: 'Courses kept', value: summary.courses_keep, tone: 'gray' },

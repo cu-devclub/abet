@@ -177,41 +177,6 @@ def get_minio():
     return _minio_client
 
 
-COURSE_IDENTITY_CSV = "00-meta/instructor_course_identity_template.csv"
-
-
-def copy_zip_without_course_cover(src: Path, dst: Path) -> int:
-    """Copy the course zip to dst with the `cover_image` column of the course identity CSV emptied.
-
-    The pipeline uses its default cover whenever a course sets `cover_image`, so the curriculum cover
-    (config/assets/cover.pdf) only applies when that value is empty. Returns how many CSV files changed.
-    """
-    import csv
-    import io
-    import zipfile
-
-    changed = 0
-    with zipfile.ZipFile(src) as zin, zipfile.ZipFile(dst, "w", zipfile.ZIP_DEFLATED) as zout:
-        for info in zin.infolist():
-            data = zin.read(info)
-            if info.filename.replace("\\", "/").endswith(COURSE_IDENTITY_CSV):
-                text = data.decode("utf-8-sig")
-                reader = csv.DictReader(io.StringIO(text, newline=""))
-                rows = list(reader)
-                fields = reader.fieldnames or []
-                if "cover_image" in fields and any((r.get("cover_image") or "").strip() for r in rows):
-                    for r in rows:
-                        r["cover_image"] = ""
-                    out = io.StringIO(newline="")
-                    writer = csv.DictWriter(out, fieldnames=fields, lineterminator="\n")
-                    writer.writeheader()
-                    writer.writerows(rows)
-                    data = out.getvalue().encode("utf-8")
-                    changed += 1
-            zout.writestr(info, data)
-    return changed
-
-
 def send_webhook_notification(url: str, payload: dict) -> None:
     """Send an HTTP POST status callback if webhooks are requested in job payload."""
     try:
@@ -319,16 +284,21 @@ def process_job(payload: dict) -> dict:
         incoming_dir = program_dir / "runtime" / "incoming"
         incoming_dir.mkdir(parents=True, exist_ok=True)
         staged_zip = incoming_dir / zip_path.name
-        if (program_dir / "config" / "assets" / "cover.pdf").is_file() and (cover_key or cover_pdf_path):
-            # The curriculum cover wins over a course's own `cover_image` (D27)
-            if copy_zip_without_course_cover(zip_path, staged_zip):
-                logging.info(f"[{job_id}] Course cover_image ignored: the curriculum cover page is used")
-        else:
-            shutil.copy2(zip_path, staged_zip)
+        shutil.copy2(zip_path, staged_zip)
+
+        # Payload v3 course_info (DB values); missing -> the pipeline falls back to metadata.xlsx values
+        course_info = payload.get("course_info")
+        if not isinstance(course_info, dict) or not course_info:
+            logging.warning(f"[{job_id}] payload has no course_info: course values come from metadata.xlsx")
+            course_info = None
 
         # 3. Invoke runtime pipeline build-course command inside temp workspace
         pipeline_script = BASE_DIR / "scripts" / "runtime_pipeline.py"
         cmd = [sys.executable, str(pipeline_script), "build-course", str(staged_zip)]
+        if course_info:
+            course_info_path = temp_root / "course_info.json"
+            course_info_path.write_text(json.dumps(course_info), encoding="utf-8")
+            cmd += ["--course-info", str(course_info_path)]
 
         logging.info(f"[{job_id}] Compiling PDF in ephemeral workspace...")
         start_time = time.time()

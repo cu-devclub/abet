@@ -53,7 +53,7 @@ export function OfferingFormModal({ offering, departments, curricula, years, def
       return
     }
     if (!curriculumId) {
-      setError('Please select a curriculum.')
+      setError('Please choose a curriculum.')
       return
     }
     setError('')
@@ -72,12 +72,12 @@ export function OfferingFormModal({ offering, departments, curricula, years, def
     <Modal
       isOpen
       onClose={onClose}
-      title={isNew ? 'Add New Course' : 'Edit Course'}
+      title={isNew ? 'Add courses' : 'Edit course'}
       footer={
         <div className="flex items-center justify-between w-full">
           {isNew ? <span /> : (
-            <Button variant="dangerSoft" icon={Trash2} onClick={() => onDelete(offering)} title="Delete this course">
-              Delete Course
+            <Button variant="dangerSoft" icon={Trash2} onClick={() => onDelete(offering)} title="Delete this course and its uploaded packages">
+              Delete course
             </Button>
           )}
           <div className="flex items-center gap-2">
@@ -85,7 +85,7 @@ export function OfferingFormModal({ offering, departments, curricula, years, def
               Cancel
             </Button>
             <Button onClick={() => void save()} loading={create.isPending || update.isPending}>
-              {isNew ? 'Add Course' : 'Save Changes'}
+              {isNew ? 'Add course' : 'Save course'}
             </Button>
           </div>
         </div>
@@ -103,6 +103,9 @@ export function OfferingFormModal({ offering, departments, curricula, years, def
           />
         )}
         {error && <Alert>{error}</Alert>}
+        <p className="text-sm text-gray-600">
+          {isNew ? 'Add one course for a single semester of the selected academic year.' : "Change this course's details."}
+        </p>
         <div className="grid grid-cols-2 gap-4">
           <Field label="Course ID">
             <TextInput data-autofocus placeholder="e.g. 2301170" value={code} onChange={(e) => setCode(e.target.value)} />
@@ -144,7 +147,7 @@ export function OfferingFormModal({ offering, departments, curricula, years, def
                 setCurriculumId('')
               }}
             >
-              <option value="">Select Department...</option>
+              <option value="">Choose a department…</option>
               {departments.map((dept) => (
                 <option key={dept.id} value={dept.id}>
                   {dept.name}
@@ -154,7 +157,7 @@ export function OfferingFormModal({ offering, departments, curricula, years, def
           </Field>
           <Field label="Curriculum">
             <NativeSelect value={curriculumId} onChange={(e) => setCurriculumId(e.target.value)}>
-              <option value="">Select Curriculum...</option>
+              <option value="">Choose a curriculum…</option>
               {visibleCurricula.map((curr) => (
                 <option key={curr.id} value={curr.id}>
                   {curr.name}

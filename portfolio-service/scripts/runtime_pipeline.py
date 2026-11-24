@@ -42,12 +42,7 @@ from course_completion import build_detailed_report, build_pev_report, build_rep
 from expected_counts_manager import sync_expected_counts
 from pdf_layout_manager import ensure_course_override_csv, sync_pdf_layout_overrides
 from create_program_workspace import backfill_workspace
-from generate_course_grading_from_csv import build_tex as build_grading_tex
-from generate_course_grading_from_csv import parse_rows as parse_grading_rows
-from generate_course_meta_from_csv import build_meta_tex, load_rows as load_meta_rows
-from generate_course_schedule_from_csv import build_schedule_tex, parse_rows as parse_schedule_rows
-from generate_syllabus_abet_from_csv import build_tex as build_syllabus_tex
-from generate_syllabus_abet_from_csv import load_rows as load_syllabus_rows
+from metadata_xlsx import MetadataError, folder_name, generate_tex_files as write_tex_files, parse_metadata, resolve_course_info
 from generate_course_main_tex import render_main_tex, sync_main_tex
 
 RUNTIME = WORKSPACE_ROOT / "runtime"
@@ -74,11 +69,11 @@ COURSE_NOTES_JSON = WORKSPACE_ROOT / "config" / "staff" / "course_notes.json"
 TRACKED_MAIN_ROOT = WORKSPACE_ROOT / "tracked" / "course-main-tex"
 MAIN_TEMPLATE_PATH = SHARED_ROOT / "templates" / "course-main-template.tex"
 
-REQUIRED_SUBDIRS = [
-    "00-meta",
-    "01-syllabus",
+# D30a: only 01-meta/metadata.xlsx and 90-grades/overall-grades.pdf are required; the other folders are optional
+REQUIRED_SUBDIRS = ["01-meta", "90-grades"]
+ALL_SUBDIRS = [
+    "01-meta",
     "02-textbook",
-    "03-schedule",
     "10-lectures",
     "20-assignments",
     "30-quizzes",
@@ -86,37 +81,31 @@ REQUIRED_SUBDIRS = [
     "90-grades",
 ]
 REQUIRED_FILES = [
-    "00-meta/instructor_course_identity_template.csv",
-    "01-syllabus/instructor_syllabus_abet_reference.csv",
-    "03-schedule/instructor_course_schedule_template.csv",
-    "90-grades/instructor_course_grading_template.csv",
+    "01-meta/metadata.xlsx",
+    "90-grades/overall-grades.pdf",
 ]
+OLD_FORMAT_PATHS = ["00-meta", "01-syllabus", "03-schedule"]
+OLD_FORMAT_MESSAGE = "Old package format (00-meta / 01-syllabus / 03-schedule / CSV files) - download the new course template"
 REQUIRED_FILE_SUBDIRS = {relpath.split("/", 1)[0] for relpath in REQUIRED_FILES}
-ARTIFACT_ONLY_SUBDIRS = [subdir for subdir in REQUIRED_SUBDIRS if subdir not in REQUIRED_FILE_SUBDIRS]
+ARTIFACT_ONLY_SUBDIRS = [subdir for subdir in ALL_SUBDIRS if subdir not in REQUIRED_FILE_SUBDIRS]
 
 ALLOWED_ROOT_FILES = {
     "README_FIRST.txt",
-    "INSTRUCTOR_DETAILED_SUBMISSION_GUIDE.md",
-    "INSTRUCTOR_DETAILED_SUBMISSION_GUIDE.pdf",
+    "INSTRUCTOR_GUIDE.md",
+    "INSTRUCTOR_GUIDE.pdf",
 }
 
 ALLOWED_FILE_PATTERNS = {
-    "00-meta": [
+    "01-meta": [
+        re.compile(r"^metadata\.xlsx$"),
+        re.compile(r"^metadataExample\.xlsx$"),  # allowed, ignored
         re.compile(r"^course-meta\.tex$"),
-        re.compile(r"^instructor_course_identity_template\.csv$"),
-    ],
-    "01-syllabus": [
-        re.compile(r"^instructor_syllabus_abet_reference\.csv$"),
         re.compile(r"^syllabus-abet\.tex$"),
-        re.compile(r"^syllabus-instructor\.pdf$"),
+        re.compile(r"^course-schedule\.tex$"),
+        re.compile(r"^course-grading\.tex$"),
     ],
     "02-textbook": [
         re.compile(r"^textbook-part\d{2}\.pdf$"),
-    ],
-    "03-schedule": [
-        re.compile(r"^course-schedule\.tex$"),
-        re.compile(r"^instructor_course_schedule_template\.csv$"),
-        re.compile(r"^lecture_schedule_mapping\.csv$"),
     ],
     "10-lectures": [
         re.compile(r"^week\d{2}-part\d{2}\.pdf$"),
@@ -133,11 +122,12 @@ ALLOWED_FILE_PATTERNS = {
         re.compile(r"^(midterm|final)-(average|high|instructions|low|scores)\.pdf$"),
     ],
     "90-grades": [
-        re.compile(r"^course-grading\.tex$"),
-        re.compile(r"^instructor_course_grading_template\.csv$"),
         re.compile(r"^overall-grades\.pdf$"),
     ],
 }
+
+# Payload-v3 course_info of the current job (set from --course-info; None = fall back to xlsx values)
+COURSE_INFO: dict | None = None
 
 
 @dataclass
@@ -267,11 +257,11 @@ def nonjunk_top_level_items(root: Path) -> list[Path]:
 
 
 def has_required_course_layout(root: Path) -> bool:
-    return all((root / subdir).is_dir() for subdir in REQUIRED_SUBDIRS)
+    return all((root / subdir).is_dir() for subdir in ALL_SUBDIRS)
 
 
 def looks_like_course_layout(root: Path) -> bool:
-    return any((root / subdir).is_dir() for subdir in REQUIRED_SUBDIRS) or any(
+    return any((root / subdir).is_dir() for subdir in ALL_SUBDIRS) or any(
         (root / relpath).is_file() for relpath in REQUIRED_FILES
     )
 
@@ -741,7 +731,7 @@ def copy_source_to_job_dir(source: Path, base_dir: Path, prefix: str) -> Path:
         if len(top_dirs) != 1:
             top_level_items = nonjunk_top_level_items(job_dir)
             top_level_dir_names = {p.name for p in top_dirs}
-            allowed_root_dirs = set(REQUIRED_SUBDIRS) | {"99-abet"}
+            allowed_root_dirs = set(ALL_SUBDIRS) | {"99-abet"}
             root_layout_is_submission = top_level_dir_names and top_level_dir_names.issubset(allowed_root_dirs)
             if (len(top_dirs) == 0 or root_layout_is_submission) and top_level_items:
                 staged_course = job_dir / source.stem
@@ -788,28 +778,29 @@ def prepare_repair_copy(source: Path) -> Path:
     return repaired_course
 
 
+def course_identity(course_dir: Path) -> tuple[str, str]:
+    """(course_code, course_name): payload course_info wins, metadata.xlsx is the fallback."""
+    info: dict = {}
+    xlsx = course_dir / "01-meta" / "metadata.xlsx"
+    if xlsx.is_file():
+        try:
+            info = parse_metadata(xlsx).info
+        except MetadataError:
+            pass
+    ci = COURSE_INFO or {}
+    code = str(ci.get("course_code") or "").strip() or info.get("course_id", "")
+    name = str(ci.get("course_name") or "").strip() or info.get("course_name", "")
+    return code, name
+
+
 def canonical_course_folder_name(course_dir: Path) -> str | None:
-    meta_csv = course_dir / "00-meta" / "instructor_course_identity_template.csv"
-    if not meta_csv.is_file():
+    code, name = course_identity(course_dir)
+    if not code:
         return None
-    rows = load_meta_rows(meta_csv)
-    if len(rows) != 1:
-        return None
-    meta_row = rows[0]
-    course_code = (meta_row.get("course_code") or "").strip()
-    if not course_code:
-        return None
-    registry = load_registry()
-    entry = registry.get(course_code)
+    entry = load_registry().get(code)
     if entry is None or not entry.course_folder_name:
-        course_name = (meta_row.get("course_name") or "").strip()
-        course_folder = (meta_row.get("course_folder_name") or "").strip() or course_dir.name
-        sem_ws = (meta_row.get("semester_workspace") or "").strip()
         entry = auto_register_course(
-            course_code=course_code,
-            course_name=course_name,
-            semester_workspace=sem_ws,
-            course_folder_name=course_folder,
+            course_code=code, course_name=name, course_folder_name=folder_name(code, name) or course_dir.name
         )
     return entry.course_folder_name
 
@@ -1013,7 +1004,7 @@ def delete_from_repair_copy(
         parent = target.parent
         while parent != repaired_root:
             rel_parent = parent.relative_to(repaired_root)
-            if len(rel_parent.parts) == 1 and rel_parent.parts[0] in REQUIRED_SUBDIRS:
+            if len(rel_parent.parts) == 1 and rel_parent.parts[0] in ALL_SUBDIRS:
                 break
             try:
                 next(parent.iterdir())
@@ -1024,7 +1015,7 @@ def delete_from_repair_copy(
             except OSError:
                 break
 
-    for subdir in REQUIRED_SUBDIRS:
+    for subdir in ALL_SUBDIRS:
         (repaired_course / subdir).mkdir(parents=True, exist_ok=True)
     prune_empty_dirs(repaired_course)
     archive_repaired_source(repaired_course, course_folder_name)
@@ -1033,6 +1024,8 @@ def delete_from_repair_copy(
 
 def validate_structure(course_dir: Path) -> list[str]:
     errors: list[str] = []
+    if any((course_dir / p).exists() for p in OLD_FORMAT_PATHS):
+        errors.append(OLD_FORMAT_MESSAGE)
     for subdir in REQUIRED_SUBDIRS:
         if not (course_dir / subdir).is_dir():
             errors.append(f"Missing required folder: {subdir}")
@@ -1078,7 +1071,7 @@ def validate_course_files(course_dir: Path) -> tuple[int, list[str], list[str]]:
         parts = relpath.parts
         if path.is_dir():
             if len(parts) == 1:
-                if parts[0] not in REQUIRED_SUBDIRS:
+                if parts[0] not in ALL_SUBDIRS:
                     errors.append(f"Unexpected top-level folder: {relpath}")
             else:
                 errors.append(f"Unexpected nested folder: {relpath}")
@@ -1090,7 +1083,7 @@ def validate_course_files(course_dir: Path) -> tuple[int, list[str], list[str]]:
                 errors.append(f"Unexpected top-level file: {relpath}")
         else:
             category = parts[0]
-            if category not in REQUIRED_SUBDIRS:
+            if category not in ALL_SUBDIRS:
                 errors.append(f"Unexpected file outside required folders: {relpath}")
             elif len(parts) != 2:
                 errors.append(f"Unexpected nested file path: {relpath}")
@@ -1103,6 +1096,8 @@ def validate_course_files(course_dir: Path) -> tuple[int, list[str], list[str]]:
         if suffix == ".pdf":
             if not is_valid_pdf(path):
                 errors.append(f"Invalid PDF content for file with .pdf extension: {relpath}")
+        elif suffix == ".xlsx":
+            pass  # content is checked by parse_metadata
         elif suffix in {".csv", ".tex", ".txt", ".md"}:
             if not is_valid_text_file(path):
                 errors.append(f"Invalid text content for file with {suffix} extension: {relpath}")
@@ -1124,6 +1119,8 @@ def should_auto_remove_path(course_dir: Path, path: Path) -> tuple[bool, str]:
         return True, "legacy or system artifact folder"
     if suffix in {".png", ".jpg", ".jpeg", ".gif", ".bmp", ".webp", ".heic"}:
         return True, "image artifact not part of allowed submission contract"
+    if relpath.parts[:1] == ("01-meta",) and suffix == ".xlsx":
+        return False, ""
     if suffix in {".xlsx", ".xls", ".doc", ".docx", ".ppt", ".pptx", ".key"}:
         return True, "office artifact not part of allowed submission contract"
     if name_lower == "dummy.txt":
@@ -1140,7 +1137,7 @@ def prune_empty_dirs(root: Path) -> None:
         return
     for path in sorted((p for p in root.rglob("*") if p.is_dir()), reverse=True):
         relpath = path.relative_to(root)
-        if len(relpath.parts) == 1 and relpath.parts[0] in REQUIRED_SUBDIRS:
+        if len(relpath.parts) == 1 and relpath.parts[0] in ALL_SUBDIRS:
             continue
         try:
             if not any(path.iterdir()):
@@ -1173,33 +1170,10 @@ def ensure_tracked_main_tex(registry_entry: RegistryEntry) -> Path:
 
 
 def generate_tex_files(course_dir: Path, registry_entry: RegistryEntry) -> list[str]:
-    generated: list[str] = []
-
-    meta_csv = course_dir / "00-meta" / "instructor_course_identity_template.csv"
-    meta_rows = load_meta_rows(meta_csv)
-    if len(meta_rows) != 1:
-        raise SystemExit("Identity CSV must contain exactly one populated row.")
-    meta_row = dict(meta_rows[0])
-    meta_row["course_folder_name"] = registry_entry.course_folder_name
-    meta_out = course_dir / "00-meta" / "course-meta.tex"
-    meta_out.write_text(build_meta_tex(meta_row), encoding="utf-8")
-    generated.append(str(meta_out))
-
-    syllabus_csv = course_dir / "01-syllabus" / "instructor_syllabus_abet_reference.csv"
-    syllabus_out = course_dir / "01-syllabus" / "syllabus-abet.tex"
-    syllabus_out.write_text(build_syllabus_tex(load_syllabus_rows(syllabus_csv)), encoding="utf-8")
-    generated.append(str(syllabus_out))
-
-    schedule_csv = course_dir / "03-schedule" / "instructor_course_schedule_template.csv"
-    schedule_out = course_dir / "03-schedule" / "course-schedule.tex"
-    schedule_out.write_text(build_schedule_tex(parse_schedule_rows(schedule_csv)), encoding="utf-8")
-    generated.append(str(schedule_out))
-
-    grading_csv = course_dir / "90-grades" / "instructor_course_grading_template.csv"
-    grading_out = course_dir / "90-grades" / "course-grading.tex"
-    grading_out.write_text(build_grading_tex(parse_grading_rows(grading_csv)), encoding="utf-8")
-    generated.append(str(grading_out))
-    return generated
+    """Parse 01-meta/metadata.xlsx and write the generated .tex sections next to it (raises MetadataError)."""
+    meta = parse_metadata(course_dir / "01-meta" / "metadata.xlsx")
+    ci = resolve_course_info(meta, COURSE_INFO, lambda msg: logging.warning(msg))
+    return write_tex_files(course_dir, meta, ci, registry_entry.course_folder_name)
 
 
 def validate_submission(source: Path) -> ValidationResult:
@@ -1216,50 +1190,45 @@ def validate_submission(source: Path) -> ValidationResult:
     main_tex_path = ""
     generated_files: list[str] = []
 
-    meta_csv = staged_course / "00-meta" / "instructor_course_identity_template.csv"
-    if meta_csv.is_file():
-        rows = load_meta_rows(meta_csv)
-        if len(rows) == 1:
-            meta_row = rows[0]
-            course_code = (meta_row.get("course_code") or "").strip()
-            if course_code:
-                if course_code not in registry:
-                    course_name = (meta_row.get("course_name") or "").strip()
-                    course_folder = (meta_row.get("course_folder_name") or "").strip() or staged_course.name
-                    sem_ws = (meta_row.get("semester_workspace") or "").strip()
-                    entry = auto_register_course(
-                        course_code=course_code,
-                        course_name=course_name,
-                        semester_workspace=sem_ws,
-                        course_folder_name=course_folder,
-                    )
-                    registry[course_code] = entry
-                else:
-                    entry = registry[course_code]
-
-                course_folder_name = entry.course_folder_name
-                semester_workspace = entry.semester_workspace
-                if not entry.semester_workspace:
-                    errors.append(
-                        f"Course {entry.course_folder_name} is missing semester_workspace in config/staff/course_registry.csv."
-                    )
-                if staged_course.name != entry.course_folder_name:
-                    warnings.append(
-                        f"Top-level folder name '{staged_course.name}' does not match registry folder '{entry.course_folder_name}'."
-                    )
-                if not errors:
-                    ensure_tracked_main_tex(entry)
-                    main_tex = locate_main_tex(staged_course, entry)
-                    if main_tex is None:
-                        errors.append(f"Missing course main tex file for {entry.course_folder_name}.")
-                    else:
-                        main_tex_path = str(main_tex)
-                if not errors:
-                    generated_files = generate_tex_files(staged_course, entry)
-            else:
-                errors.append("Identity CSV course_code field is empty.")
+    meta = None
+    if (staged_course / "01-meta" / "metadata.xlsx").is_file():
+        try:
+            meta = parse_metadata(staged_course / "01-meta" / "metadata.xlsx")
+            resolve_course_info(meta, COURSE_INFO)  # raises on a course_id / course code mismatch
+        except MetadataError as exc:
+            errors.extend(exc.errors)
+            meta = None
+    if meta is not None:
+        course_code, course_name = course_identity(staged_course)
+        if course_code not in registry:
+            entry = auto_register_course(
+                course_code=course_code,
+                course_name=course_name,
+                course_folder_name=folder_name(course_code, course_name) or staged_course.name,
+            )
+            registry[course_code] = entry
         else:
-            errors.append("Identity CSV must contain exactly one populated row.")
+            entry = registry[course_code]
+
+        course_folder_name = entry.course_folder_name
+        semester_workspace = entry.semester_workspace
+        if not entry.semester_workspace:
+            errors.append(
+                f"Course {entry.course_folder_name} is missing semester_workspace in config/staff/course_registry.csv."
+            )
+        if staged_course.name != entry.course_folder_name:
+            warnings.append(
+                f"Top-level folder name '{staged_course.name}' does not match registry folder '{entry.course_folder_name}'."
+            )
+        if not errors:
+            ensure_tracked_main_tex(entry)
+            main_tex = locate_main_tex(staged_course, entry)
+            if main_tex is None:
+                errors.append(f"Missing course main tex file for {entry.course_folder_name}.")
+            else:
+                main_tex_path = str(main_tex)
+        if not errors:
+            generated_files = generate_tex_files(staged_course, entry)
 
     archive_processed_source(original_source_for(source), course_folder_name)
     cleanup_staging_for_course(course_folder_name, keep_job_dir=staged_course.parent)
@@ -1441,14 +1410,7 @@ def meaningful_incoming_items() -> list[Path]:
 
 
 def resolve_workspace_cover_pdf(course_documents: Path) -> Path:
-    meta_csv = course_documents / "00-meta" / "instructor_course_identity_template.csv"
-    if meta_csv.is_file():
-        rows = load_meta_rows(meta_csv)
-        if rows:
-            cover_image = (rows[0].get("cover_image") or "").strip()
-            if cover_image:
-                return ASSETS_DEFAULT / "cover.pdf"
-
+    """D27: the curriculum cover (config/assets/cover.pdf) wins, otherwise the default cover."""
     program_cover = PROGRAM_CONFIG_ASSETS / "cover.pdf"
     if program_cover.is_file():
         return program_cover
@@ -1970,7 +1932,7 @@ def repair_submission(source: Path) -> RepairResult:
         repaired_course.name,
         removable_paths,
     )
-    for subdir in REQUIRED_SUBDIRS:
+    for subdir in ALL_SUBDIRS:
         (repaired_course / subdir).mkdir(parents=True, exist_ok=True)
     prune_empty_dirs(repaired_course)
 
@@ -2007,6 +1969,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
 
     build_course_parser = subparsers.add_parser("build-course", help="Validate, stage, and build one course")
     build_course_parser.add_argument("source", nargs="?", help="Zip or course folder path")
+    build_course_parser.add_argument("--course-info", help="JSON file with the payload-v3 course_info of this build")
 
     repair_parser = subparsers.add_parser("repair-submission", help="Create a repair copy, remove safe junk, and revalidate")
     repair_parser.add_argument("source", nargs="?", help="Zip or course folder path")
@@ -2042,6 +2005,9 @@ def main(argv: list[str] | None = None) -> int:
     ensure_runtime_dirs()
     sync_registry_state()
     args = parse_args(argv)
+    if getattr(args, "course_info", None):
+        global COURSE_INFO
+        COURSE_INFO = json.loads(Path(args.course_info).read_text(encoding="utf-8"))
 
     if args.command == "build-all":
         pdfs = build_all()

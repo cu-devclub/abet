@@ -51,18 +51,18 @@ export function EditAccessModal({ offering, entry, onClose }: EditAccessModalPro
     <Modal
       isOpen
       onClose={onClose}
-      title="Edit Course Access"
+      title="Edit user permission"
       footer={
         <div className="flex items-center justify-between w-full">
-          <Button variant="dangerSoft" icon={Trash2} loading={removeAccess.isPending} onClick={remove} title="Remove user access from this course">
-            Remove Access
+          <Button variant="dangerSoft" icon={Trash2} loading={removeAccess.isPending} onClick={remove} title="Remove this user from the course (they lose all access to its portfolio)">
+            Remove user from course
           </Button>
           <div className="flex items-center gap-2">
             <Button variant="secondary" onClick={onClose}>
               Cancel
             </Button>
             <Button onClick={() => void save()} loading={setAccess.isPending}>
-              Save Changes
+              Save permission
             </Button>
           </div>
         </div>

@@ -116,7 +116,7 @@ func (n *node) fileAt(relpath string) *node {
 
 // hasRequiredLayout ports has_required_course_layout.
 func (n *node) hasRequiredLayout() bool {
-	for _, s := range requiredSubdirs {
+	for _, s := range requiredDirs {
 		if !n.hasDir(s) {
 			return false
 		}
@@ -126,7 +126,7 @@ func (n *node) hasRequiredLayout() bool {
 
 // looksLikeLayout ports looks_like_course_layout.
 func (n *node) looksLikeLayout() bool {
-	for _, s := range requiredSubdirs {
+	for _, s := range append(append([]string(nil), requiredSubdirs...), legacySubdirs...) {
 		if n.hasDir(s) {
 			return true
 		}
@@ -153,4 +153,14 @@ func findWrapped(root *node) *node {
 		cur = items[0]
 	}
 	return root
+}
+
+// isOldLayout reports the previous CSV package layout (00-meta, 01-syllabus or 03-schedule folders).
+func (n *node) isOldLayout() bool {
+	for _, s := range legacySubdirs {
+		if n.hasDir(s) {
+			return true
+		}
+	}
+	return false
 }

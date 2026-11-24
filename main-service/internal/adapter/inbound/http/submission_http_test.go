@@ -38,6 +38,12 @@ func (fakeTemplates) WriteInstructorPackage(w io.Writer) error {
 	return zw.Close()
 }
 func (fakeTemplates) CourseMappingCSV() []byte { return []byte("a,b\r\n") }
+func (fakeTemplates) CourseMappingXLSX(example bool) ([]byte, error) {
+	if example {
+		return []byte("example"), nil
+	}
+	return []byte("empty"), nil
+}
 
 var _ = Describe("submissions and templates over HTTP", func() {
 	const maxUploadMB = 1
@@ -331,6 +337,16 @@ var _ = Describe("submissions and templates over HTTP", func() {
 			Expect(w.Header().Get("Content-Type")).To(Equal("text/csv; charset=utf-8"))
 			Expect(w.Header().Get("Content-Disposition")).To(Equal(`attachment; filename="course-instructor-mapping.csv"`))
 			Expect(w.Body.String()).To(Equal("a,b\r\n"))
+		})
+		It("serves both XLSX templates with their file names", func() {
+			for path, want := range map[string]string{"course-instructor-mapping.xlsx": "empty", "course-instructor-mapping-example.xlsx": "example"} {
+				login(domain.RoleInstructor)
+				w := serve(httptest.NewRequest(http.MethodGet, "/api/v1/templates/"+path, nil))
+				Expect(w.Code).To(Equal(http.StatusOK), path)
+				Expect(w.Header().Get("Content-Type")).To(Equal("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"))
+				Expect(w.Header().Get("Content-Disposition")).To(Equal(`attachment; filename="` + path + `"`))
+				Expect(w.Body.String()).To(Equal(want))
+			}
 		})
 		It("serves the instructor package zip to any authenticated user and requires authentication", func() {
 			login(domain.RoleInstructor)

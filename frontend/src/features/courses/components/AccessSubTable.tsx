@@ -30,7 +30,7 @@ export function AccessSubTable({ offering, onAssign, onEdit }: AccessSubTablePro
           </div>
           <div>
             <h4 className="text-xs font-bold text-gray-900 uppercase tracking-wider flex flex-wrap items-center gap-2">
-              <span>Assigned users with course portfolio access permissions</span>
+              <span>Who can upload or download this course's portfolio</span>
               <span className="text-[11px] font-medium bg-emerald-50 text-emerald-800 border border-emerald-200/80 px-2 py-0.5 rounded-full normal-case">
                 {instructors} {plural(instructors, 'Instructor')}
               </span>
@@ -48,7 +48,7 @@ export function AccessSubTable({ offering, onAssign, onEdit }: AccessSubTablePro
           className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white border border-indigo-200 hover:border-indigo-300 text-indigo-700 hover:bg-indigo-50 rounded-lg text-xs font-semibold shadow-2xs transition-colors cursor-pointer disabled:opacity-50"
         >
           <UserPlus size={13} />
-          <span>Assign New User</span>
+          <span>Assign instructor or staff</span>
         </button>
       </div>
 
@@ -62,7 +62,7 @@ export function AccessSubTable({ offering, onAssign, onEdit }: AccessSubTablePro
               <tr>
                 <th className="px-4 py-2.5 text-left">Name</th>
                 <th className="px-4 py-2.5 text-left">Email</th>
-                <th className="px-4 py-2.5 text-left">Access</th>
+                <th className="px-4 py-2.5 text-left">Permission</th>
                 <th className="px-4 py-2.5 text-right">Action</th>
               </tr>
             </thead>
@@ -96,7 +96,7 @@ export function AccessSubTable({ offering, onAssign, onEdit }: AccessSubTablePro
                           {ACCESS_LEVEL_LABELS[level]}
                         </span>
                         {entry.is_default && (
-                          <Tooltip text={entry.default_reason ?? 'Default role permission'}>
+                          <Tooltip text={entry.default_reason ?? "Permission that comes with the user's role"}>
                             <span className="text-[10px] font-medium text-gray-500 bg-gray-100 border border-gray-200/80 px-1.5 py-0.5 rounded cursor-help">(default)</span>
                           </Tooltip>
                         )}
@@ -111,7 +111,7 @@ export function AccessSubTable({ offering, onAssign, onEdit }: AccessSubTablePro
               {entries.length === 0 && (
                 <tr>
                   <td colSpan={4} className="text-center py-6 text-gray-400 italic">
-                    No instructors or staff currently assigned to this course. Click "Assign New User" to add access.
+                    No instructor or staff assigned to this course yet. Click "Assign instructor or staff" to give someone access.
                   </td>
                 </tr>
               )}

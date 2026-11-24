@@ -8,8 +8,11 @@ import (
 	"encoding/csv"
 	"errors"
 	"io"
+	"regexp"
 	"strconv"
 	"strings"
+
+	"github.com/xuri/excelize/v2"
 
 	"abet/main-service/internal/core/domain"
 )
@@ -50,6 +53,65 @@ func normalizeHeader(s string) string {
 	return strings.NewReplacer(" ", "", "_", "", "-", "", " ", "").Replace(s)
 }
 
+// ParseMapping parses an uploaded mapping file: .xlsx when the content is a zip (PK\x03\x04), else CSV.
+// Detection is by content, not by file name.
+func ParseMapping(data []byte, allowedDomains []string) ParseResult {
+	if bytes.HasPrefix(data, []byte("PK\x03\x04")) {
+		return ParseXLSX(data, allowedDomains)
+	}
+	return ParseCSV(data, allowedDomains)
+}
+
+// mapHeader resolves the column positions of the header row (row 1) and reports missing required columns.
+func mapHeader(header []string) (colIdx [numCols]int, errs []domain.ImportError) {
+	colIdx = [numCols]int{-1, -1, -1, -1, -1, -1, -1}
+	for i, h := range header {
+		if c, ok := headerAliases[normalizeHeader(h)]; ok && colIdx[c] < 0 {
+			colIdx[c] = i
+		}
+	}
+	for _, c := range []int{colCourseID, colCourseName, colSemester} {
+		if colIdx[c] < 0 {
+			errs = append(errs, domain.ImportError{Row: 1, Message: "missing column: " + colLabels[c]})
+		}
+	}
+	return colIdx, errs
+}
+
+// addRecord validates one data record; blank records are skipped. line is the row number shown to the user.
+func (res *ParseResult) addRecord(rec []string, line int, colIdx [numCols]int, allowedDomains []string) {
+	blank := true
+	for _, f := range rec {
+		if strings.TrimSpace(f) != "" {
+			blank = false
+			break
+		}
+	}
+	if blank {
+		return
+	}
+	get := func(c int) string {
+		if colIdx[c] < 0 || colIdx[c] >= len(rec) {
+			return ""
+		}
+		return strings.TrimSpace(rec[colIdx[c]])
+	}
+	res.RowCount++
+	row, errs := parseRow(line, get, allowedDomains)
+	if len(errs) > 0 {
+		res.Errors = append(res.Errors, errs...)
+		return
+	}
+	res.Rows = append(res.Rows, row)
+}
+
+func (res *ParseResult) finish() {
+	if res.RowCount == 0 {
+		// A header-only file would otherwise delete every offering without uploads.
+		res.Errors = append(res.Errors, domain.ImportError{Row: 2, Message: "the file has no data rows"})
+	}
+}
+
 // ParseCSV validates the whole file and returns every problem it finds (row 1 is the header).
 // Valid rows are returned even when other rows have errors so that a preview can still show the plan.
 func ParseCSV(data []byte, allowedDomains []string) ParseResult {
@@ -70,19 +132,9 @@ func ParseCSV(data []byte, allowedDomains []string) ParseResult {
 		res.Errors = append(res.Errors, domain.ImportError{Row: errRow(err, 1), Message: "cannot read CSV: " + errText(err)})
 		return res
 	}
-
-	colIdx := [numCols]int{-1, -1, -1, -1, -1, -1, -1}
-	for i, h := range header {
-		if c, ok := headerAliases[normalizeHeader(h)]; ok && colIdx[c] < 0 {
-			colIdx[c] = i
-		}
-	}
-	for _, c := range []int{colCourseID, colCourseName, colSemester} {
-		if colIdx[c] < 0 {
-			res.Errors = append(res.Errors, domain.ImportError{Row: 1, Message: "missing column: " + colLabels[c]})
-		}
-	}
-	if len(res.Errors) > 0 {
+	colIdx, errs := mapHeader(header)
+	if len(errs) > 0 {
+		res.Errors = errs
 		return res
 	}
 
@@ -96,34 +148,65 @@ func ParseCSV(data []byte, allowedDomains []string) ParseResult {
 			break
 		}
 		line, _ := r.FieldPos(0)
-		get := func(c int) string {
-			if colIdx[c] < 0 || colIdx[c] >= len(rec) {
-				return ""
-			}
-			return strings.TrimSpace(rec[colIdx[c]])
-		}
-		blank := true
-		for _, f := range rec {
-			if strings.TrimSpace(f) != "" {
-				blank = false
-				break
-			}
-		}
-		if blank {
-			continue
-		}
-		res.RowCount++
-		row, errs := parseRow(line, get, allowedDomains)
-		if len(errs) > 0 {
-			res.Errors = append(res.Errors, errs...)
-			continue
-		}
-		res.Rows = append(res.Rows, row)
+		res.addRecord(rec, line, colIdx, allowedDomains)
 	}
-	if res.RowCount == 0 {
-		// A header-only file would otherwise delete every offering without uploads.
-		res.Errors = append(res.Errors, domain.ImportError{Row: 2, Message: "the file has no data rows"})
+	res.finish()
+	return res
+}
+
+// floatInt matches numeric text such as "2301173.0" that a spreadsheet may produce for a whole number.
+var floatInt = regexp.MustCompile(`^(\d+)\.0+$`)
+
+// ParseXLSX reads the sheet named "mapping" (any case) or else the first visible sheet; row 1 is the header and the
+// error line is the Excel row number.
+func ParseXLSX(data []byte, allowedDomains []string) ParseResult {
+	var res ParseResult
+	fail := func(msg string) ParseResult {
+		res.Errors = append(res.Errors, domain.ImportError{Row: 1, Message: msg})
+		return res
 	}
+	f, err := excelize.OpenReader(bytes.NewReader(data))
+	if err != nil {
+		return fail("cannot read XLSX: " + err.Error())
+	}
+	defer func() { _ = f.Close() }()
+
+	sheet := ""
+	for _, name := range f.GetSheetList() {
+		if strings.EqualFold(name, "mapping") {
+			sheet = name
+			break
+		}
+		if sheet == "" {
+			if v, err := f.GetSheetVisible(name); err == nil && v {
+				sheet = name
+			}
+		}
+	}
+	if sheet == "" {
+		return fail("the workbook has no visible sheet")
+	}
+	rows, err := f.GetRows(sheet)
+	if err != nil {
+		return fail("cannot read XLSX: " + err.Error())
+	}
+	if len(rows) == 0 {
+		return fail("file is empty")
+	}
+	colIdx, errs := mapHeader(rows[0])
+	if len(errs) > 0 {
+		res.Errors = errs
+		return res
+	}
+	for i, rec := range rows[1:] {
+		for _, c := range []int{colCourseID, colSemester} {
+			if j := colIdx[c]; j < len(rec) {
+				rec[j] = floatInt.ReplaceAllString(strings.TrimSpace(rec[j]), "$1")
+			}
+		}
+		res.addRecord(rec, i+2, colIdx, allowedDomains)
+	}
+	res.finish()
 	return res
 }
 

@@ -1,7 +1,7 @@
 // Package validation is the immediate (pre-queue) validator of a portfolio zip. It is pure: no database, no
-// disk, only an io.ReaderAt. The rules are a port of portfolio-service/scripts/runtime_pipeline.py
-// (validate_submission, validate_structure, validate_course_files) and of the four CSV generator scripts,
-// so that a package accepted here is also accepted by the worker; the messages are the SRS section 7 titles.
+// disk, only an io.ReaderAt. The structure rules mirror portfolio-service's runtime_pipeline.py and the metadata
+// rules mirror its metadata.xlsx intake (contract T13), so that a package accepted here is also accepted by the
+// worker; the messages are the SRS section 7 titles.
 package validation
 
 import (
@@ -21,50 +21,35 @@ const (
 	MaxEntries           = 2000
 	MaxUncompressedBytes = 1 << 30
 
-	maxCSVBytes = 32 << 20
-	pdfProbe    = 1024
+	pdfProbe = 1024
 )
 
 var requiredSubdirs = []string{
-	"00-meta", "01-syllabus", "02-textbook", "03-schedule", "10-lectures", "20-assignments", "30-quizzes", "40-exams", "90-grades",
+	"01-meta", "02-textbook", "10-lectures", "20-assignments", "30-quizzes", "40-exams", "90-grades",
 }
 
-var requiredFiles = []string{
-	identityPath, syllabusPath, schedulePath, gradingPath,
-}
+// legacySubdirs only exist in the old CSV package layout; finding one means the old template was used.
+var legacySubdirs = []string{"00-meta", "01-syllabus", "03-schedule"}
 
-// CoreCSVPaths returns the four CSV templates every course package must contain (package-relative paths).
-func CoreCSVPaths() []string { return append([]string(nil), requiredFiles...) }
+// requiredDirs/requiredFiles are the only mandatory parts (D30a); the other known folders are optional and only
+// produce completeness warnings.
+var requiredDirs = []string{"01-meta", "90-grades"}
 
-const (
-	identityPath = "00-meta/instructor_course_identity_template.csv"
-	syllabusPath = "01-syllabus/instructor_syllabus_abet_reference.csv"
-	schedulePath = "03-schedule/instructor_course_schedule_template.csv"
-	gradingPath  = "90-grades/instructor_course_grading_template.csv"
-)
+var requiredFiles = []string{MetadataPath, "90-grades/overall-grades.pdf"}
 
 var allowedRootFiles = map[string]bool{
-	"README_FIRST.txt":                         true,
-	"INSTRUCTOR_DETAILED_SUBMISSION_GUIDE.md":  true,
-	"INSTRUCTOR_DETAILED_SUBMISSION_GUIDE.pdf": true,
+	"README_FIRST.txt":     true,
+	"INSTRUCTOR_GUIDE.md":  true,
+	"INSTRUCTOR_GUIDE.pdf": true,
+	"metadataExample.xlsx": true,
 }
 
 var allowedFilePatterns = map[string][]*regexp.Regexp{
-	"00-meta": {
-		regexp.MustCompile(`^course-meta\.tex$`),
-		regexp.MustCompile(`^instructor_course_identity_template\.csv$`),
-	},
-	"01-syllabus": {
-		regexp.MustCompile(`^instructor_syllabus_abet_reference\.csv$`),
-		regexp.MustCompile(`^syllabus-abet\.tex$`),
-		regexp.MustCompile(`^syllabus-instructor\.pdf$`),
+	"01-meta": {
+		regexp.MustCompile(`^metadata\.xlsx$`),
+		regexp.MustCompile(`^metadataExample\.xlsx$`),
 	},
 	"02-textbook": {regexp.MustCompile(`^textbook-part\d{2}\.pdf$`)},
-	"03-schedule": {
-		regexp.MustCompile(`^course-schedule\.tex$`),
-		regexp.MustCompile(`^instructor_course_schedule_template\.csv$`),
-		regexp.MustCompile(`^lecture_schedule_mapping\.csv$`),
-	},
 	"10-lectures": {regexp.MustCompile(`^week\d{2}-part\d{2}\.pdf$`)},
 	"20-assignments": {
 		regexp.MustCompile(`^asg-all-scores\.pdf$`),
@@ -74,12 +59,17 @@ var allowedFilePatterns = map[string][]*regexp.Regexp{
 		regexp.MustCompile(`^quiz-all-scores\.pdf$`),
 		regexp.MustCompile(`^quiz\d{2}-(average|high|instructions|low|scores)\.pdf$`),
 	},
-	"40-exams": {regexp.MustCompile(`^(midterm|final)-(average|high|instructions|low|scores)\.pdf$`)},
-	"90-grades": {
-		regexp.MustCompile(`^course-grading\.tex$`),
-		regexp.MustCompile(`^instructor_course_grading_template\.csv$`),
-		regexp.MustCompile(`^overall-grades\.pdf$`),
-	},
+	"40-exams":  {regexp.MustCompile(`^(midterm|final)-(average|high|instructions|low|scores)\.pdf$`)},
+	"90-grades": {regexp.MustCompile(`^overall-grades\.pdf$`)},
+}
+
+func isLegacySubdir(name string) bool {
+	for _, s := range legacySubdirs {
+		if s == name {
+			return true
+		}
+	}
+	return false
 }
 
 func isRequiredSubdir(name string) bool {
@@ -92,7 +82,7 @@ func isRequiredSubdir(name string) bool {
 }
 
 // Validate checks the zip behind r and returns every finding (errors first-found order, then warnings).
-// expectedCourseCode is the code of the offering's course; when non-empty the identity CSV must carry the same one.
+// expectedCourseCode is the code of the offering's course; when non-empty metadata.xlsx must carry the same one.
 // A nil/empty result means the package is acceptable. The zip itself must be openable (the caller checks that first);
 // if it is not, a single ZIP_ROOT-free structure error is returned.
 func Validate(r io.ReaderAt, size int64, expectedCourseCode string) []domain.Issue {
@@ -116,9 +106,12 @@ func Validate(r io.ReaderAt, size int64, expectedCourseCode string) []domain.Iss
 	if issue != nil {
 		return []domain.Issue{*issue}
 	}
+	if course.isOldLayout() {
+		return []domain.Issue{errIssue(CodeOldFormat, "Old package format — download the new template", "")}
+	}
 	v.checkStructure(course)
 	v.checkFiles(course, "")
-	v.checkCSVs(course)
+	v.checkMetadata(course)
 	v.checkCompleteness(course)
 	return append(v.errors, v.warnings...)
 }
@@ -138,7 +131,7 @@ func locateCourse(root *node) (*node, *domain.Issue) {
 	}
 	rootLayout := len(topDirs) > 0
 	for _, d := range topDirs {
-		if !isRequiredSubdir(d.name) && d.name != "99-abet" {
+		if !isRequiredSubdir(d.name) && !isLegacySubdir(d.name) && d.name != "99-abet" {
 			rootLayout = false
 		}
 	}
@@ -152,8 +145,7 @@ func locateCourse(root *node) (*node, *domain.Issue) {
 type validator struct {
 	errors       []domain.Issue
 	warnings     []domain.Issue
-	badText      map[string]bool // relpaths already reported as invalid text (no CSV parsing for them)
-	budget       int64           // bytes still allowed to be read from the archive
+	budget       int64 // bytes still allowed to be read from the archive
 	expectedCode string
 }
 
@@ -167,7 +159,7 @@ func (v *validator) addWarn(code, title, location string) {
 
 // checkStructure ports validate_structure.
 func (v *validator) checkStructure(course *node) {
-	for _, s := range requiredSubdirs {
+	for _, s := range requiredDirs {
 		if !course.hasDir(s) {
 			v.addErr(CodeMissingFolder, titleMissingFolder(s), s)
 		}
@@ -230,13 +222,9 @@ func (v *validator) checkFiles(n *node, prefix string) {
 			if !v.validPDF(c) {
 				v.addErr(CodeInvalidPDF, titleInvalidPDF(rel), rel)
 			}
-		case ".csv", ".tex", ".txt", ".md":
+		case ".txt", ".md":
 			if !v.validText(c) {
 				v.addErr(CodeInvalidText, titleInvalidText(suffix, rel), rel)
-				if v.badText == nil {
-					v.badText = map[string]bool{}
-				}
-				v.badText[rel] = true
 			}
 		}
 	}
@@ -306,16 +294,4 @@ func (v *validator) validText(n *node) bool {
 			return false
 		}
 	}
-}
-
-// readCSVBytes reads a (valid-text) CSV from the archive, capped at maxCSVBytes.
-func (v *validator) readCSVBytes(n *node) ([]byte, bool) {
-	rc, err := n.file.Open()
-	if err != nil {
-		return nil, false
-	}
-	defer rc.Close()
-	data, err := io.ReadAll(io.LimitReader(rc, maxCSVBytes))
-	v.budget -= int64(len(data))
-	return data, err == nil
 }

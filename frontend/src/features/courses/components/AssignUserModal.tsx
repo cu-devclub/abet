@@ -48,14 +48,14 @@ export function AssignUserModal({ offering, entries, onClose }: AssignUserModalP
     <Modal
       isOpen
       onClose={onClose}
-      title="Assign New User"
+      title="Assign instructor or staff"
       footer={
         <>
           <Button variant="secondary" onClick={onClose}>
             Cancel
           </Button>
           <Button onClick={() => void save()} disabled={!selectedUser} loading={setAccess.isPending}>
-            Assign
+            Assign user
           </Button>
         </>
       }
@@ -63,13 +63,14 @@ export function AssignUserModal({ offering, entries, onClose }: AssignUserModalP
       <div className="space-y-4">
         {error && <Alert>{error}</Alert>}
         {users.error && <Alert>{users.error.message}</Alert>}
+        <p className="text-sm text-gray-600">Give an instructor or staff member access to this course's portfolio.</p>
         <OfferingBanner offering={offering} />
         <div>
           <label htmlFor="assign-user" className="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1.5">
-            Select Instructor or Staff Member
+            User to assign
           </label>
           <NativeSelect id="assign-user" value={userId} onChange={(e) => setUserId(e.target.value)} disabled={users.isPending}>
-            <option value="">{users.isPending ? 'Loading users…' : 'Select a user to assign...'}</option>
+            <option value="">{users.isPending ? 'Loading users…' : 'Choose an instructor or staff member…'}</option>
             {assignable.map((u) => (
               <option key={u.id} value={u.id} disabled={assigned.has(u.id)}>
                 {displayName(u)} ({u.email}) - {roleLabel(u.role)} {assigned.has(u.id) ? '— [Already Assigned]' : ''}

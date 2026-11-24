@@ -11,11 +11,29 @@ import (
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
+	"github.com/xuri/excelize/v2"
 
 	"abet/main-service/internal/adapter/outbound/templates"
+	"abet/main-service/internal/application/importplan"
 )
 
 var _ = Describe("templates service", func() {
+	It("zips a folder that already holds course-id-course-name/ as-is (no extra wrapper)", func() {
+		dir := GinkgoT().TempDir()
+		Expect(os.MkdirAll(filepath.Join(dir, "course-id-course-name", "01-meta"), 0o755)).To(Succeed())
+		Expect(os.WriteFile(filepath.Join(dir, "README_FIRST.txt"), []byte("read me"), 0o644)).To(Succeed())
+		Expect(os.WriteFile(filepath.Join(dir, "course-id-course-name", "01-meta", "metadata.xlsx"), []byte("x"), 0o644)).To(Succeed())
+		var buf bytes.Buffer
+		Expect(templates.New(dir, nil).WriteInstructorPackage(&buf)).To(Succeed())
+		zr, err := zip.NewReader(bytes.NewReader(buf.Bytes()), int64(buf.Len()))
+		Expect(err).NotTo(HaveOccurred())
+		var names []string
+		for _, f := range zr.File {
+			names = append(names, f.Name)
+		}
+		Expect(names).To(ConsistOf("README_FIRST.txt", "course-id-course-name/", "course-id-course-name/01-meta/", "course-id-course-name/01-meta/metadata.xlsx"))
+	})
+
 	It("zips the package below course-id-course-name/ with the same files and contents", func() {
 		dir := GinkgoT().TempDir()
 		Expect(os.MkdirAll(filepath.Join(dir, "00-meta"), 0o755)).To(Succeed())
@@ -74,13 +92,29 @@ var _ = Describe("templates service", func() {
 		Expect(templates.New(filepath.Join(GinkgoT().TempDir(), "nope"), nil).WriteInstructorPackage(&buf)).NotTo(Succeed())
 	})
 
-	It("serves a mapping CSV with the documented header and 2 example rows", func() {
+	It("serves a header-only mapping CSV with the documented header", func() {
 		recs, err := csv.NewReader(bytes.NewReader(templates.New("", nil).CourseMappingCSV())).ReadAll()
 		Expect(err).NotTo(HaveOccurred())
-		Expect(recs).To(HaveLen(3))
+		Expect(recs).To(HaveLen(1))
 		Expect(recs[0]).To(Equal([]string{"course id", "course name", "semester", "user email", "user role", "upload permission", "download permission"}))
-		for _, r := range recs[1:] {
-			Expect(r).To(HaveLen(7))
-		}
+	})
+
+	It("builds an empty XLSX template (header only) and an example with 6 rows that the parser accepts", func() {
+		svc := templates.New("", nil)
+		empty, err := svc.CourseMappingXLSX(false)
+		Expect(err).NotTo(HaveOccurred())
+		f, err := excelize.OpenReader(bytes.NewReader(empty))
+		Expect(err).NotTo(HaveOccurred())
+		rows, _ := f.GetRows("mapping")
+		Expect(rows).To(HaveLen(1))
+		Expect(rows[0]).To(HaveLen(7))
+		dvs, _ := f.GetDataValidations("mapping")
+		Expect(dvs).To(HaveLen(2))
+
+		ex, err := svc.CourseMappingXLSX(true)
+		Expect(err).NotTo(HaveOccurred())
+		res := importplan.ParseMapping(ex, []string{"chula.ac.th"})
+		Expect(res.Errors).To(BeEmpty())
+		Expect(res.Rows).To(HaveLen(6))
 	})
 })

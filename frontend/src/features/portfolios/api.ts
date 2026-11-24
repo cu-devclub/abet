@@ -75,7 +75,7 @@ export function useBulkDownload() {
 
 export function useDownloadTemplate() {
   return useMutation({
-    mutationFn: (kind: 'instructor-package.zip' | 'course-instructor-mapping.csv') =>
+    mutationFn: (kind: 'instructor-package.zip' | 'course-instructor-mapping.xlsx' | 'course-instructor-mapping-example.xlsx') =>
       downloadAndSave(`/templates/${kind}`, kind === 'instructor-package.zip' ? 'course-template.zip' : kind),
   })
 }

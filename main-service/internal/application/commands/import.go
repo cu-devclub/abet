@@ -31,13 +31,13 @@ func (s *importScope) prepare(ctx context.Context, actor *domain.Actor, in port.
 		return nil, err
 	}
 	if int64(len(in.Data)) > s.maxBytes {
-		return nil, fmt.Errorf("%w: the CSV file is larger than %d MB", domain.ErrTooLarge, s.maxBytes>>20)
+		return nil, fmt.Errorf("%w: the file is larger than %d MB", domain.ErrTooLarge, s.maxBytes>>20)
 	}
 	cur, err := s.currs.GetByID(ctx, in.CurriculumID)
 	if err != nil {
 		return nil, notFoundAs(err, "curriculum not found")
 	}
-	parsed := importplan.ParseCSV(in.Data, s.allowedDomains)
+	parsed := importplan.ParseMapping(in.Data, s.allowedDomains)
 	return &importPrepared{curriculum: cur, parsed: parsed, emails: distinctEmails(parsed.Rows)}, nil
 }
 

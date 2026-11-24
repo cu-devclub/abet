@@ -1,0 +1,93 @@
+import type { ReactNode } from 'react'
+import { Building2, CalendarDays, GraduationCap } from 'lucide-react'
+import { SearchableSelect } from '../../components/ui/SearchableSelect'
+import type { Curriculum } from '../curricula/types'
+import type { Department } from '../departments/types'
+import type { OrgFilters } from './useOrgFilters'
+
+interface ContextBarProps {
+  /** What the page lists, e.g. "courses" → "Showing courses for:". */
+  noun: string
+  filters: OrgFilters
+  departments: Department[]
+  curricula: Curriculum[]
+  /** Extra guidance shown under the selectors. */
+  hint?: ReactNode
+}
+
+function Caption({ id, children }: { id: string; children: ReactNode }) {
+  return (
+    <span id={id} className="block text-[11px] font-bold uppercase tracking-wider text-indigo-800/80 mb-1">
+      {children}
+    </span>
+  )
+}
+
+/** The page's main scope: department, curriculum and academic year, framed apart from the table filters. */
+export function ContextBar({ noun, filters, departments, curricula, hint }: ContextBarProps) {
+  const { departmentId, curriculumId, year } = filters
+  const department = departments.find((d) => d.id === departmentId)
+  const curriculum = curricula.find((c) => c.id === curriculumId)
+  const visibleCurricula = departmentId ? curricula.filter((c) => c.department.id === departmentId) : curricula
+
+  const changeDepartment = (id: string) => filters.setDepartment(id, !id || curriculum?.department.id === id)
+
+  return (
+    <section aria-label="Department, curriculum and academic year" className="rounded-xl border border-indigo-200 bg-indigo-50/60 p-4 space-y-3">
+      <p className="text-sm text-gray-600">
+        Showing {noun} for:{' '}
+        <strong className="text-base text-indigo-900">
+          {department?.name ?? 'All departments'} · {curriculum?.name ?? 'All curricula'} · {year ?? '…'}
+        </strong>
+      </p>
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div className="min-w-0">
+          <Caption id="ctx-dept">Department</Caption>
+          <SearchableSelect
+            prominent
+            label="Department"
+            value={departmentId}
+            onChange={changeDepartment}
+            options={departments.map((d) => ({ value: d.id, label: d.name, subtext: d.code }))}
+            allLabel="All departments"
+            icon={Building2}
+          />
+        </div>
+        <div className="min-w-0">
+          <Caption id="ctx-cur">Curriculum</Caption>
+          <SearchableSelect
+            prominent
+            label="Curriculum"
+            value={curriculumId}
+            onChange={filters.setCurriculum}
+            options={visibleCurricula.map((c) => ({ value: c.id, label: c.name, subtext: c.code }))}
+            allLabel="All curricula"
+            icon={GraduationCap}
+          />
+        </div>
+        <div className="min-w-0">
+          <Caption id="ctx-year">Academic year</Caption>
+          <SearchableSelect
+            prominent
+            required
+            label="Academic year"
+            value={year === undefined ? '' : String(year)}
+            onChange={(next) => filters.setYear(Number(next))}
+            options={(year !== undefined && !filters.years.includes(year) ? [year, ...filters.years] : filters.years).map((y) => ({
+              value: String(y),
+              label: String(y),
+            }))}
+            allLabel="…"
+            icon={CalendarDays}
+            searchable={filters.years.length > 8}
+          />
+        </div>
+      </div>
+      {!departmentId && !curriculumId ? (
+        <p className="text-xs text-indigo-800">Start by choosing a department and curriculum, then pick the academic year. {hint}</p>
+      ) : (
+        hint && <p className="text-xs text-indigo-800">{hint}</p>
+      )}
+    </section>
+  )
+}

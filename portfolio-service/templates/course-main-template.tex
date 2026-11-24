@@ -2,16 +2,16 @@
 
 % Resolve the course resource root so this file compiles from any directory
 \newcommand{\RepoRoot}{.}
-\IfFileExists{course_documents/__COURSE_FOLDER_NAME__/00-meta/course-meta.tex}{}{%
-  \IfFileExists{../course_documents/__COURSE_FOLDER_NAME__/00-meta/course-meta.tex}{\renewcommand{\RepoRoot}{..}}{%
-    \IfFileExists{../../course_documents/__COURSE_FOLDER_NAME__/00-meta/course-meta.tex}{\renewcommand{\RepoRoot}{../..}}{%
-      \errmessage{Unable to locate course_documents/__COURSE_FOLDER_NAME__/00-meta/course-meta.tex; please update path detection.}%
+\IfFileExists{course_documents/__COURSE_FOLDER_NAME__/01-meta/course-meta.tex}{}{%
+  \IfFileExists{../course_documents/__COURSE_FOLDER_NAME__/01-meta/course-meta.tex}{\renewcommand{\RepoRoot}{..}}{%
+    \IfFileExists{../../course_documents/__COURSE_FOLDER_NAME__/01-meta/course-meta.tex}{\renewcommand{\RepoRoot}{../..}}{%
+      \errmessage{Unable to locate course_documents/__COURSE_FOLDER_NAME__/01-meta/course-meta.tex; please update path detection.}%
     }%
   }%
 }
 
 % 1) Load per-course meta first (flags + identities + paths)
-\input{\RepoRoot/course_documents/__COURSE_FOLDER_NAME__/00-meta/course-meta.tex}
+\input{\RepoRoot/course_documents/__COURSE_FOLDER_NAME__/01-meta/course-meta.tex}
 
 
 % 2) Load the shared binder styles/macros (uses meta vars)
@@ -41,16 +41,17 @@
 \SubHeaderPageSilent{Course Syllabus - ABET}
 \IncludeABETFromData
 %\SubHeaderPage{Course Syllabus - Instructor}
-%\IncludeWithLayoutIfExists{\CourseRoot/01-syllabus/syllabus-instructor.pdf}{pages=-,pagecommand={\thispagestyle{fancy}}}
 
+\IfFileExists{\CourseRoot/02-textbook/textbook-part01.pdf}{%
 \BigHeaderPage{Course Textbook}
 \TextbookBlock{\CourseRoot/02-textbook}
+}{}
 
 \BigHeaderPage{Course Schedule}
-\input{\CourseRoot/03-schedule/course-schedule.tex}
+\input{\CourseRoot/01-meta/course-schedule.tex}
 
-%\BigHeaderPage{Course Grading Criteria}
-%\input{\CourseRoot/90-grades/course-grading.tex}
+\BigHeaderPage{Course Grading Criteria}
+\input{\CourseRoot/01-meta/course-grading.tex}
 
 \BigHeaderPage{Overall Course Grades}
 \IncludeWithLayoutIfExists{\CourseRoot/90-grades/overall-grades.pdf}{pages=-,pagecommand={\thispagestyle{fancy}}}

@@ -39,13 +39,29 @@ func NewPublisher(cfg Config) *Publisher { return &Publisher{cfg: cfg} }
 
 // jobMessage is the JSON body the worker reads (worker.py process_job). No callback_url: results arrive on the status queue.
 type jobMessage struct {
-	JobID                 string `json:"job_id"`
-	ProgramName           string `json:"program_name"`
-	Storage               string `json:"storage"`
-	ZipKey                string `json:"zip_key"`
-	CoverKey              string `json:"cover_key,omitempty"`
-	OutputPrefix          string `json:"output_prefix"`
-	DeleteZipOnCompletion bool   `json:"delete_zip_on_completion"`
+	JobID                 string            `json:"job_id"`
+	ProgramName           string            `json:"program_name"`
+	Storage               string            `json:"storage"`
+	ZipKey                string            `json:"zip_key"`
+	CoverKey              string            `json:"cover_key,omitempty"`
+	OutputPrefix          string            `json:"output_prefix"`
+	DeleteZipOnCompletion bool              `json:"delete_zip_on_completion"`
+	CourseInfo            courseInfoMessage `json:"course_info"`
+}
+
+// courseInfoMessage is payload v3 (contract T13 section 3); empty settings are empty strings, never omitted.
+type courseInfoMessage struct {
+	CourseCode     string `json:"course_code"`
+	CourseName     string `json:"course_name"`
+	CurriculumName string `json:"curriculum_name"`
+	DepartmentName string `json:"department_name"`
+	SchoolName     string `json:"school_name"`
+	UniversityName string `json:"university_name"`
+	Semester       int    `json:"semester"`
+	AcademicYear   int    `json:"academic_year"`
+	SemesterLabel  string `json:"semester_label"`
+	PreparedBy     string `json:"prepared_by"`
+	PreparedDate   string `json:"prepared_date"`
 }
 
 // EncodeJob renders a job as the worker's JSON message.
@@ -53,6 +69,7 @@ func EncodeJob(job domain.BuildJob) ([]byte, error) {
 	return json.Marshal(jobMessage{
 		JobID: job.JobID.String(), ProgramName: job.ProgramName, Storage: "s3", ZipKey: job.ZipKey, CoverKey: job.CoverKey,
 		OutputPrefix: job.OutputPrefix, DeleteZipOnCompletion: job.DeleteZipOnCompletion,
+		CourseInfo: courseInfoMessage(job.CourseInfo),
 	})
 }
 

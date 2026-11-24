@@ -515,7 +515,7 @@ paths:
   /api/v1/offerings/import/preview:
     post:
       tags: [offerings]
-      summary: Preview the mapping CSV import (nothing is written, the file is never stored)
+      summary: Preview the mapping import, .xlsx or .csv detected by content (nothing is written, the file is never stored)
       security: [{ userHeader: [] }]
       requestBody:
         $ref: "#/components/requestBodies/ImportForm"
@@ -533,7 +533,7 @@ paths:
   /api/v1/offerings/import/apply:
     post:
       tags: [offerings]
-      summary: Apply the mapping CSV import in one transaction (the plan is recomputed server-side)
+      summary: Apply the mapping import (.xlsx or .csv) in one transaction (the plan is recomputed server-side)
       security: [{ userHeader: [] }]
       requestBody:
         $ref: "#/components/requestBodies/ImportForm"
@@ -817,7 +817,7 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
     put:
       tags: [config]
-      summary: Replace the course template zip (super_admin only); must contain the 4 core CSV templates
+      summary: Replace the course template zip (super_admin only); must contain 01-meta/metadata.xlsx inside one course folder (guide files at the zip root are allowed)
       security: [{ userHeader: [] }]
       requestBody:
         required: true
@@ -851,10 +851,42 @@ paths:
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "403": { $ref: "#/components/responses/Forbidden" }
 
+  /api/v1/config/institution:
+    get:
+      tags: [config]
+      summary: University and school names printed on every portfolio (super_admin only; empty strings when not set)
+      security: [{ userHeader: [] }]
+      responses:
+        "200":
+          description: Institution names
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Institution" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    put:
+      tags: [config]
+      summary: Set the institution names (super_admin only; values are trimmed, at most 200 characters each, may be empty)
+      security: [{ userHeader: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Institution" }
+      responses:
+        "200":
+          description: The saved names
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Institution" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
   /api/v1/templates/course-instructor-mapping.csv:
     get:
       tags: [templates]
-      summary: Sample mapping CSV (header + 2 example rows)
+      summary: Mapping CSV template (header only; kept for old links)
       security: [{ userHeader: [] }]
       responses:
         "200":
@@ -864,6 +896,31 @@ paths:
               schema: { type: string }
         "401": { $ref: "#/components/responses/Unauthenticated" }
 
+  /api/v1/templates/course-instructor-mapping.xlsx:
+    get:
+      tags: [templates]
+      summary: Mapping XLSX template (header row only)
+      security: [{ userHeader: [] }]
+      responses:
+        "200":
+          description: XLSX
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema: { type: string, format: binary }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+
+  /api/v1/templates/course-instructor-mapping-example.xlsx:
+    get:
+      tags: [templates]
+      summary: Mapping XLSX example (header + 6 mock rows)
+      security: [{ userHeader: [] }]
+      responses:
+        "200":
+          description: XLSX
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema: { type: string, format: binary }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
 
   /internal/v1/auth/login-sync:
     post:
@@ -1168,6 +1225,12 @@ components:
             manage_courses: { type: boolean }
             manage_covers: { type: boolean }
             manage_system: { type: boolean }
+    Institution:
+      type: object
+      required: [university_name, school_name]
+      properties:
+        university_name: { type: string, maxLength: 200 }
+        school_name: { type: string, maxLength: 200 }
     CourseTemplateInfo:
       type: object
       required: [source, size_bytes, uploaded_at, uploaded_by]

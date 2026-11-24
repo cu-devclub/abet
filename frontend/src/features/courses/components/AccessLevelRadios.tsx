@@ -18,7 +18,7 @@ interface AccessLevelRadiosProps {
 export function AccessLevelRadios({ name, value, onChange }: AccessLevelRadiosProps) {
   return (
     <fieldset>
-      <legend className="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-2">Select permission for this course portfolio</legend>
+      <legend className="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-2">What can this user do with this course's portfolio?</legend>
       <div className="space-y-2.5">
         {ORDER.map((level) => (
           <label

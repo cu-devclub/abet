@@ -23,11 +23,10 @@ func (v *validator) checkCompleteness(course *node) {
 	}
 	v.checkItems(course, "40-exams", examItemRe)
 
-	if course.hasDir("01-syllabus") && course.fileAt("01-syllabus/syllabus-instructor.pdf") == nil {
-		v.addWarn(CodeIncompleteDocument, titleIncomplete("syllabus-instructor.pdf is missing"), "01-syllabus/syllabus-instructor.pdf")
-	}
-	if course.hasDir("90-grades") && course.fileAt("90-grades/overall-grades.pdf") == nil {
-		v.addWarn(CodeIncompleteDocument, titleIncomplete("overall-grades.pdf is missing"), "90-grades/overall-grades.pdf")
+	for _, dir := range []string{"02-textbook", "10-lectures", "20-assignments", "30-quizzes", "40-exams"} {
+		if !course.hasDir(dir) {
+			v.addWarn(CodeIncompleteDocument, titleIncomplete("folder "+dir+" is missing"), dir)
+		}
 	}
 	if course.hasDir("10-lectures") {
 		found := false

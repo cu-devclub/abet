@@ -101,6 +101,8 @@ type UploadSubmissionHandler struct {
 	publisher port.JobPublisher
 	tmpDir    string
 	now       func() time.Time
+	// institution supplies the school/university names for the build message (nil = empty names).
+	institution port.InstitutionReader
 }
 
 var _ port.UploadSubmissionUseCase = (*UploadSubmissionHandler)(nil)
@@ -159,7 +161,7 @@ func (h *UploadSubmissionHandler) Execute(ctx context.Context, actor *domain.Act
 		return nil, fmt.Errorf("save submission: %w", err)
 	}
 
-	if err := h.publish(ctx, info, sub); err != nil {
+	if err := h.publish(ctx, actor, info, sub); err != nil {
 		slog.ErrorContext(ctx, "queueing the portfolio build failed", "submission_id", sid, "error", err)
 		_ = h.storage.Delete(ctx, uploadKey)
 		issue := validation.NewIssue(domain.SeverityError, validation.CodeQueueUnavailable,
@@ -170,6 +172,20 @@ func (h *UploadSubmissionHandler) Execute(ctx context.Context, actor *domain.Act
 		return h.repo.GetByID(ctx, sid)
 	}
 	return h.repo.GetByID(ctx, sid)
+}
+
+// WithInstitution sets the reader of the System Config institution names.
+func (h *UploadSubmissionHandler) WithInstitution(r port.InstitutionReader) *UploadSubmissionHandler {
+	h.institution = r
+	return h
+}
+
+// SemesterLabel renders "Semester 1 / 2026"; semester 3 is the summer term.
+func SemesterLabel(semester, academicYear int) string {
+	if semester == 3 {
+		return fmt.Sprintf("Summer / %d", academicYear)
+	}
+	return fmt.Sprintf("Semester %d / %d", semester, academicYear)
 }
 
 // spool copies the body into a new temp file and returns it with its size. On error nothing is left behind.
@@ -188,13 +204,30 @@ func (h *UploadSubmissionHandler) spool(body io.Reader) (*os.File, int64, error)
 }
 
 // publish sends the v2 job (object keys, no filesystem paths).
-func (h *UploadSubmissionHandler) publish(ctx context.Context, info *domain.OfferingInfo, sub *domain.Submission) error {
+func (h *UploadSubmissionHandler) publish(ctx context.Context, actor *domain.Actor, info *domain.OfferingInfo, sub *domain.Submission) error {
 	job := domain.BuildJob{
 		JobID:                 sub.JobID,
 		ProgramName:           BuildProgramName(info.Curriculum.Code, info.AcademicYear),
 		ZipKey:                submissionUploadKey(sub.ID),
 		OutputPrefix:          submissionOutputPrefix(sub.ID),
 		DeleteZipOnCompletion: true,
+	}
+	preparedBy := strings.TrimSpace(actor.Name)
+	if preparedBy == "" {
+		preparedBy = actor.Email
+	}
+	job.CourseInfo = domain.CourseInfo{
+		CourseCode: info.CourseCode, CourseName: info.CourseName, CurriculumName: info.Curriculum.Name,
+		DepartmentName: info.Department.Name, Semester: info.Semester, AcademicYear: info.AcademicYear,
+		SemesterLabel: SemesterLabel(info.Semester, info.AcademicYear), PreparedBy: preparedBy,
+		PreparedDate: sub.CreatedAt.Format("2006-01-02"),
+	}
+	if h.institution != nil {
+		if in, err := h.institution.GetInstitution(ctx); err != nil {
+			slog.WarnContext(ctx, "could not read the institution settings, building without school/university names", "error", err)
+		} else {
+			job.CourseInfo.SchoolName, job.CourseInfo.UniversityName = in.SchoolName, in.UniversityName
+		}
 	}
 	coverKey := CoverStorageKey(info.Curriculum.ID)
 	if _, err := h.storage.Stat(ctx, coverKey); err == nil {

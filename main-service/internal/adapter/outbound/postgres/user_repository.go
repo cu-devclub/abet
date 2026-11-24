@@ -145,7 +145,7 @@ func (r *UserRepository) LoadActor(ctx context.Context, id uuid.UUID) (*domain.A
 		return nil, mapErr("load actor", err)
 	}
 	a := &domain.Actor{
-		UserID: row.ID, Email: row.Email, Role: domain.Role(row.Role),
+		UserID: row.ID, Name: row.Name, Email: row.Email, Role: domain.Role(row.Role),
 		DepartmentID: ptrUUID(row.DepartmentID), CurriculumID: ptrUUID(row.CurriculumID),
 	}
 	if a.Role != domain.RoleAdmin {

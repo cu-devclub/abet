@@ -172,6 +172,27 @@ var _ = Describe("UploadSubmissionHandler", func() {
 		Expect(store.Bytes(uploaded(created.ID))).To(Equal(zipBytes))
 	})
 
+	It("fills course_info (payload v3) from the offering, the uploader and the institution settings", func() {
+		allowUpload()
+		h = h.WithInstitution(&fakeSettings{in: port.Institution{UniversityName: "Chula", SchoolName: "Science"}})
+		info.Department = domain.Ref{Name: "Mathematics"}
+		info.Semester = 3
+		named := *instructor
+		named.Name = "Dr Inst"
+		repo.EXPECT().Grants(ctx, instructor.UserID, []uuid.UUID{offeringID}).Return(map[uuid.UUID]domain.AccessGrant{offeringID: {CanUpload: true}}, nil).AnyTimes()
+		repo.EXPECT().Create(ctx, gomock.Any()).Return(nil)
+		var job domain.BuildJob
+		publisher.EXPECT().Publish(ctx, gomock.Any()).DoAndReturn(func(_ context.Context, j domain.BuildJob) error { job = j; return nil })
+		repo.EXPECT().GetByID(ctx, gomock.Any()).Return(&domain.Submission{Status: domain.SubmissionQueued}, nil)
+		_, err := h.Execute(ctx, &named, port.UploadSubmissionInput{OfferingID: offeringID, Filename: "a.zip", Body: bytes.NewReader(validPackageZip(nil))})
+		Expect(err).NotTo(HaveOccurred())
+		Expect(job.CourseInfo).To(Equal(domain.CourseInfo{
+			CourseCode: "1234567", CourseName: "Calculus", CurriculumName: "Computer Science", DepartmentName: "Mathematics",
+			SchoolName: "Science", UniversityName: "Chula", Semester: 3, AcademicYear: 2026, SemesterLabel: "Summer / 2026",
+			PreparedBy: "Dr Inst", PreparedDate: time.Now().UTC().Format("2006-01-02"),
+		}))
+	})
+
 	It("adds the curriculum cover to the job when one is stored", func() {
 		allowUpload()
 		store.Seed("covers/"+currID.String()+".pdf", "%PDF-1.4")
@@ -187,9 +208,8 @@ var _ = Describe("UploadSubmissionHandler", func() {
 	It("marks a package with errors invalid, never stores the zip and publishes nothing", func() {
 		allowUpload()
 		zipBytes := validPackageZip(func(f map[string][]byte) {
-			delete(f, "02-textbook/textbook-part01.pdf")
-			delete(f, "02-textbook/textbook-part02.pdf")
-			delete(f, "02-textbook/textbook-part03.pdf")
+			delete(f, "90-grades/overall-grades.pdf")
+			f["90-grades/"] = nil
 			delete(f, "20-assignments/asg02-low.pdf") // + one warning
 		})
 		var created *domain.Submission
@@ -202,11 +222,11 @@ var _ = Describe("UploadSubmissionHandler", func() {
 		Expect(sub.ErrorCount).To(Equal(1))
 		Expect(sub.WarningCount).To(Equal(1))
 		Expect(sub.CompletedAt).NotTo(BeNil())
-		Expect(sub.Issues[0].Title).To(Equal("Missing required folder: 02-textbook"))
+		Expect(sub.Issues[0].Title).To(Equal("Missing required file: 90-grades/overall-grades.pdf"))
 		Expect(store.Keys("")).To(BeEmpty())
 	})
 
-	It("checks the course code of the identity CSV against the offering", func() {
+	It("checks the course_id of metadata.xlsx against the offering", func() {
 		allowUpload()
 		info.CourseCode = "9999999"
 		var created *domain.Submission
@@ -215,7 +235,7 @@ var _ = Describe("UploadSubmissionHandler", func() {
 		sub, err := h.Execute(ctx, instructor, port.UploadSubmissionInput{OfferingID: offeringID, Filename: "a.zip", Body: bytes.NewReader(validPackageZip(nil))})
 		Expect(err).NotTo(HaveOccurred())
 		Expect(sub.Status).To(Equal(domain.SubmissionInvalid))
-		Expect(sub.Issues[0].Code).To(Equal("IDENTITY_COURSE_MISMATCH"))
+		Expect(sub.Issues[0].Code).To(Equal("COURSE_ID_MISMATCH"))
 	})
 
 	It("records QUEUE_UNAVAILABLE and removes the files when publishing fails", func() {
@@ -459,7 +479,7 @@ var _ = Describe("ProcessBuildStatusHandler", func() {
 			repo.EXPECT().CompleteFailure(ctx, sub.ID, gomock.Any(), gomock.Any()).DoAndReturn(
 				func(_ context.Context, _ uuid.UUID, issues []domain.Issue, _ time.Time) (bool, error) {
 					Expect(issues).To(HaveLen(2))
-					Expect(issues[0].Title).To(Equal("Row 4: invalid week 'x'. Use integers"))
+					Expect(issues[0].Title).To(Equal("Row 4: invalid week 'x'. Use integers."))
 					Expect(issues[1].Code).To(Equal("BUILD_VALIDATION"))
 					return true, nil
 				})

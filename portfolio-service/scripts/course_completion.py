@@ -21,11 +21,11 @@ OVERRIDE_CATEGORIES = {
     "40-exams",
 }
 EXPECTED_COUNT_MULTIPLIERS = {
-    "20-assignments": 5,
-    "30-quizzes": 5,
+    "20-assignments": 4,
+    "30-quizzes": 4,
 }
 FIXED_EXPECTED_COUNTS = {
-    "90-grades": 5,
+    "90-grades": 1,
 }
 DEFAULT_EXPECTED_COUNTS_PATH = Path("config") / "generated" / "expected_counts.json"
 DEFAULT_COURSE_NOTES_CSV = Path("config") / "staff" / "course_notes.csv"
@@ -115,9 +115,9 @@ def collect_course_data(
                     for file_path in category_dir.rglob("*")
                     if not is_placeholder(file_path)
                 )
-                if category_dir.name == "01-syllabus":
-                    # Treat the syllabus as complete when the ABET-specific syllabus file exists.
-                    count = 1 if (category_dir / "syllabus-abet.tex").is_file() else 0
+                if category_dir.name == "01-meta":
+                    # The metadata sheet is the only document of this folder that the instructor provides.
+                    count = 1 if (category_dir / "metadata.xlsx").is_file() else 0
                 elif category_dir.name == "02-textbook":
                     # Any non-placeholder file in the textbook folder counts as completion.
                     has_content = bool(actual_files)
@@ -333,11 +333,11 @@ def build_report(
         "1. Count non-placeholder documents in each category for every course folder."
     )
     lines.append(
-        "2. `01-syllabus` counts as complete when `syllabus-abet.tex` exists; `02-textbook` counts as complete "
+        "2. `01-meta` counts as complete when `metadata.xlsx` exists; `02-textbook` counts as complete "
         "when any non-placeholder file is present."
     )
     lines.append(
-        "3. Apply fixed expectations where defined (`90-grades` expects 5 documents)."
+        "3. Apply fixed expectations where defined (`90-grades` expects 1 document)."
     )
     lines.append(
         "4. Determine default expectations for other categories from the maximum counts seen across all courses."
@@ -352,8 +352,8 @@ def build_report(
         "Categories with zero expected documents are skipped."
     )
     lines.append(
-        "Assignment expectations are expanded to 5 required files per assignment: "
-        "`instructions`, `scores`, `high`, `average`, and `low`."
+        "Assignment expectations are expanded to 4 required files per assignment: "
+        "`instructions`, `high`, `average`, and `low`."
     )
     lines.append("")
     lines.append("## Summary")
@@ -406,47 +406,28 @@ def expected_items_for_category(category: str, expected_count: int) -> List[Tupl
     if expected_count <= 0:
         return items
 
-    if category == "00-meta":
-        base = [
-            "instructor_course_identity_template.csv",
-            "course-meta.tex",
-        ]
-        items.extend((name, True) for name in base[:expected_count])
-        append_generic_slots(items, expected_count, len(base), "metadata document slot")
-        return items
-
-    if category == "01-syllabus":
-        base = ["syllabus-abet.tex"]
-        items.extend((name, True) for name in base[:expected_count])
-        append_generic_slots(items, expected_count, len(base), "syllabus document slot")
-        return items
+    if category == "01-meta":
+        items.append(("metadata.xlsx", True))
+        append_generic_slots(items, expected_count, 1, "metadata document slot")
+        return items[:expected_count]
 
     if category == "02-textbook":
         return [(f"textbook document slot {index:02}", False) for index in range(1, expected_count + 1)]
-
-    if category == "03-schedule":
-        base = [
-            "instructor_course_schedule_template.csv",
-            "course-schedule.tex",
-        ]
-        items.extend((name, True) for name in base[:expected_count])
-        append_generic_slots(items, expected_count, len(base), "schedule document slot")
-        return items
 
     if category == "10-lectures":
         return [(f"lecture document slot {index:02}", False) for index in range(1, expected_count + 1)]
 
     if category == "20-assignments":
         names = []
-        for assignment in range(1, (expected_count // 5) + 1):
-            for suffix in ["instructions", "scores", "high", "average", "low"]:
+        for assignment in range(1, (expected_count // 4) + 1):
+            for suffix in ["instructions", "high", "average", "low"]:
                 names.append(f"asg{assignment:02}-{suffix}.pdf")
         return [(name, True) for name in names[:expected_count]]
 
     if category == "30-quizzes":
         names = []
-        for quiz in range(1, (expected_count // 5) + 1):
-            for suffix in ["instructions", "scores", "high", "average", "low"]:
+        for quiz in range(1, (expected_count // 4) + 1):
+            for suffix in ["instructions", "high", "average", "low"]:
                 names.append(f"quiz{quiz:02}-{suffix}.pdf")
         return [(name, True) for name in names[:expected_count]]
 
@@ -461,8 +442,6 @@ def expected_items_for_category(category: str, expected_count: int) -> List[Tupl
 
     if category == "90-grades":
         base = [
-            "instructor_course_grading_template.csv",
-            "course-grading.tex",
             "overall-grades.pdf",
         ]
         items.extend((name, True) for name in base[:expected_count])

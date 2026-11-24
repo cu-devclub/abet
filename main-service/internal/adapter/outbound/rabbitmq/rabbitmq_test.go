@@ -67,6 +67,11 @@ var _ = Describe("rabbitmq adapter", func() {
 		Expect(m).To(Equal(map[string]any{
 			"job_id": id.String(), "program_name": "cs-2026", "storage": "s3", "zip_key": "uploads/a.zip",
 			"output_prefix": "outputs/a/", "delete_zip_on_completion": true,
+			"course_info": map[string]any{
+				"course_code": "", "course_name": "", "curriculum_name": "", "department_name": "", "school_name": "",
+				"university_name": "", "semester": float64(0), "academic_year": float64(0), "semester_label": "",
+				"prepared_by": "", "prepared_date": "",
+			},
 		}))
 
 		body, _ = rabbitmq.EncodeJob(domain.BuildJob{JobID: id, CoverKey: "covers/c.pdf"})

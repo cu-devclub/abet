@@ -84,6 +84,7 @@ func run(cfg *config.Config) error {
 	accessRepo := postgres.NewAccessRepository(store)
 	importRepo := postgres.NewImportRepository(store)
 	coverRepo := postgres.NewCoverRepository(store)
+	settingsRepo := postgres.NewSettingsRepository(store)
 	fileStore, err := storage.NewMinIO(storage.Config{
 		Endpoint: cfg.MinIOEndpoint, AccessKey: cfg.MinIOAccessKey, SecretKey: cfg.MinIOSecretKey,
 		Bucket: cfg.MinIOBucket, UseSSL: cfg.MinIOUseSSL,
@@ -148,7 +149,7 @@ func run(cfg *config.Config) error {
 	getCover := commands.NewGetCoverHandler(curriculumRepo, fileStore)
 	deleteCover := commands.NewDeleteCoverHandler(curriculumRepo, coverRepo, fileStore)
 
-	uploadSubmission := commands.NewUploadSubmissionHandler(submissionRepo, fileStore, jobPublisher, cfg.UploadTmpDir)
+	uploadSubmission := commands.NewUploadSubmissionHandler(submissionRepo, fileStore, jobPublisher, cfg.UploadTmpDir).WithInstitution(settingsRepo)
 	processBuildStatus := commands.NewProcessBuildStatusHandler(submissionRepo, fileStore)
 	getSubmission := queries.NewGetSubmissionHandler(submissionRepo)
 	listSubmissions := queries.NewListSubmissionsHandler(submissionRepo)
@@ -180,6 +181,7 @@ func run(cfg *config.Config) error {
 				commands.NewPutCourseTemplateHandler(fileStore, cfg.UploadTmpDir, int64(cfg.MaxTemplateMB)<<20),
 				commands.NewDeleteCourseTemplateHandler(fileStore),
 				int64(cfg.MaxTemplateMB)<<20),
+			handler.NewInstitutionHandler(commands.NewGetInstitutionHandler(settingsRepo), commands.NewPutInstitutionHandler(settingsRepo)),
 			handler.NewConfigHandler(handler.AppConfig{
 				MaxUploadMB: cfg.MaxUploadMB, MaxCoverMB: cfg.MaxCoverMB, MaxImportMB: cfg.MaxImportMB,
 				BuildTimeoutMinutes: cfg.BuildTimeoutMinutes,

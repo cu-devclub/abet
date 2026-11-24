@@ -140,13 +140,11 @@
 \providecommand{\LectureIncludeOptsFast}{pages=1,landscape=true,frame=true,pagecommand={\thispagestyle{fancy}},scale=0.75}
 \providecommand{\LectureIncludeOptsFinal}{pages=-,nup=2x2,landscape=true,frame=true,pagecommand={\thispagestyle{fancy}},scale=0.85}
 
-% -- ABET syllabus include (prefer rendered .tex; fallback to the original PDF)
+% -- ABET syllabus include (rendered from metadata.xlsx)
 \newcommand{\IncludeABETFromData}{%
-  \IfFileExists{\CourseRoot/01-syllabus/syllabus-abet.tex}{%
-    \input{\CourseRoot/01-syllabus/syllabus-abet.tex}%
-  }{%
-    \IncludeWithLayoutIfExists{\CourseRoot/01-syllabus/syllabus-abet.pdf}{pages=-,pagecommand={\thispagestyle{fancy}}}%
-  }%
+  \IfFileExists{\CourseRoot/01-meta/syllabus-abet.tex}{%
+    \input{\CourseRoot/01-meta/syllabus-abet.tex}%
+  }{}%
 }
 
 % ---------- Running header/foot layout ----------
@@ -156,7 +154,10 @@
 \providecommand{\CourseName}{Course Name}
 \providecommand{\CourseCode}{CODE}
 \providecommand{\CourseInstructorsShort}{Instructor(s)}
-\fancyfoot[L]{\CourseName\ (\CourseCode)\quad|\quad \CourseInstructorsShort}
+\newsavebox{\abetFootBox}
+% Left footer text is shrunk to 70% of the line when too long so it never overlaps "Page N of M".
+\fancyfoot[L]{\sbox{\abetFootBox}{\CourseName\ (\CourseCode)\quad|\quad \CourseInstructorsShort}%
+  \ifdim\wd\abetFootBox>0.7\textwidth\resizebox{0.7\textwidth}{!}{\usebox{\abetFootBox}}\else\usebox{\abetFootBox}\fi}
 \fancyfoot[R]{Page \thepage\ of \pageref{LastPage}}
 \renewcommand{\headrulewidth}{0.4pt}
 \renewcommand{\footrulewidth}{0.4pt}

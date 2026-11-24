@@ -19,6 +19,8 @@ const COLUMNS = 6
 interface OfferingTableProps {
   rows: Offering[]
   year: number
+  /** A department or curriculum is chosen (changes the empty-state advice). */
+  hasContext: boolean
   sort: SortState<OfferingSortField>
   selected: string[]
   expanded: string[]
@@ -35,6 +37,7 @@ interface OfferingTableProps {
 export function OfferingTable({
   rows,
   year,
+  hasContext,
   sort,
   selected,
   expanded,
@@ -125,12 +128,12 @@ export function OfferingTable({
                             ? 'bg-indigo-100 text-indigo-800'
                             : 'bg-gray-100 hover:bg-indigo-50 text-gray-600 hover:text-indigo-700',
                       )}
-                      title={unassigned ? 'Warning: 0 users assigned. Click to assign.' : 'Click to view assigned users with access'}
+                      title={unassigned ? 'No instructor or staff can upload or download this course yet. Click to assign someone.' : 'Click to see who can upload or download this course'}
                     >
                       {unassigned ? (
                         <>
                           <AlertTriangle size={11} className="text-amber-700 shrink-0" />
-                          <span>0 assigned</span>
+                          <span>No users assigned</span>
                         </>
                       ) : (
                         <>
@@ -147,7 +150,7 @@ export function OfferingTable({
                   <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-gray-100 text-gray-700">{semesterText(offering.semester)}</span>
                 </td>
                 <td className="px-5 py-4 whitespace-nowrap text-right" onClick={(e) => e.stopPropagation()}>
-                  <IconButton icon={Edit2} label={`Edit ${offering.course_code}`} size={13} onClick={() => onEdit(offering)} />
+                  <IconButton icon={Edit2} label={`Edit course ${offering.course_code}`} size={13} onClick={() => onEdit(offering)} />
                 </td>
               </tr>
               {isExpanded && (
@@ -163,7 +166,11 @@ export function OfferingTable({
         {rows.length === 0 && (
           <tr>
             <td colSpan={COLUMNS}>
-              <EmptyState>No courses found matching the selected filters for academic year {year}.</EmptyState>
+              <EmptyState>
+                {hasContext
+                  ? `No courses match this department, curriculum and filters for ${year}. Try another year or clear the filters, or use "Add courses".`
+                  : `No courses for ${year} yet. Choose a department and curriculum above, then use "Add courses".`}
+              </EmptyState>
             </td>
           </tr>
         )}

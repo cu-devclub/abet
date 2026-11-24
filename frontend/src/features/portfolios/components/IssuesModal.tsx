@@ -22,11 +22,14 @@ const STAGE_LABELS: Record<IssueStage, string> = {
   missing: 'Missing',
   structure: 'Structure',
   naming: 'Naming',
-  csv: 'CSV',
+  csv: 'Metadata',
   build: 'Build',
 }
 
-const SEVERITY_TITLES: Record<IssueSeverity, string> = { error: 'Errors', warning: 'Warnings' }
+const SEVERITY_TITLES: Record<IssueSeverity, string> = {
+  error: 'Errors',
+  warning: 'Warnings',
+}
 
 interface IssuesModalProps {
   submissionId: string
@@ -47,8 +50,16 @@ function IssueRow({ issue, expanded, onToggle }: { issue: Issue; expanded: boole
         className="w-full flex items-center justify-between p-3.5 cursor-pointer hover:bg-gray-50/80 transition-colors gap-3 text-left"
       >
         <span className="flex items-center gap-2.5 min-w-0 flex-1">
-          <ChevronRight size={16} className={cn('text-gray-400 transition-transform duration-150 shrink-0', expanded && 'rotate-90 text-indigo-600')} />
-          <span className={cn('px-2 py-0.5 rounded text-[11px] font-semibold border shrink-0', STAGE_STYLES[issue.stage] ?? 'bg-gray-100 text-gray-700')}>
+          <ChevronRight
+            size={16}
+            className={cn('text-gray-400 transition-transform duration-150 shrink-0', expanded && 'rotate-90 text-indigo-600')}
+          />
+          <span
+            className={cn(
+              'px-2 py-0.5 rounded text-[11px] font-semibold border shrink-0',
+              STAGE_STYLES[issue.stage] ?? 'bg-gray-100 text-gray-700',
+            )}
+          >
             {STAGE_LABELS[issue.stage] ?? issue.stage}
           </span>
           <span className="font-mono text-xs text-gray-500 shrink-0 font-medium">{issue.code}</span>
@@ -66,7 +77,9 @@ function IssueRow({ issue, expanded, onToggle }: { issue: Issue; expanded: boole
           {issue.location && (
             <div className="flex items-center gap-2 text-xs text-gray-600">
               <span className="font-semibold text-gray-700">Location:</span>
-              <span className="bg-gray-200/80 text-gray-800 font-mono px-2 py-0.5 rounded text-[11px] break-all">{issue.location}</span>
+              <span className="bg-gray-200/80 text-gray-800 font-mono px-2 py-0.5 rounded text-[11px] break-all">
+                {issue.location}
+              </span>
             </div>
           )}
           {issue.suggested_fix && (
@@ -96,7 +109,7 @@ export function IssuesModal({ submissionId, courseCode, courseName, canUpload, o
     <Modal
       isOpen
       onClose={onClose}
-      title="Processing & Validation Errors"
+      title="Problems found in the course package"
       maxWidth="max-w-2xl"
       footer={
         <>
@@ -105,7 +118,7 @@ export function IssuesModal({ submissionId, courseCode, courseName, canUpload, o
           </Button>
           {canUpload && (
             <Button icon={UploadCloud} onClick={onReupload}>
-              Re-upload Files
+              Re-upload course package
             </Button>
           )}
         </>
@@ -117,7 +130,9 @@ export function IssuesModal({ submissionId, courseCode, courseName, canUpload, o
         <div className="space-y-4">
           <div className={cn('border rounded-xl p-4', hasErrors ? 'bg-red-50 border-red-200' : 'bg-amber-50 border-amber-200')}>
             <div className="flex items-start gap-3">
-              <div className={cn('p-2 rounded-lg shrink-0', hasErrors ? 'bg-red-100 text-red-700' : 'bg-amber-100 text-amber-700')}>
+              <div
+                className={cn('p-2 rounded-lg shrink-0', hasErrors ? 'bg-red-100 text-red-700' : 'bg-amber-100 text-amber-700')}
+              >
                 {hasErrors ? <AlertCircle size={20} /> : <AlertTriangle size={20} />}
               </div>
               <div className="flex-1 min-w-0">
@@ -152,7 +167,9 @@ export function IssuesModal({ submissionId, courseCode, courseName, canUpload, o
           {allKeys.length > 0 ? (
             <>
               <div className="flex items-center justify-between px-1">
-                <span className="text-xs font-semibold text-gray-500 uppercase tracking-wider">Issue Breakdown ({allKeys.length})</span>
+                <span className="text-xs font-semibold text-gray-500 uppercase tracking-wider">
+                  Issue Breakdown ({allKeys.length})
+                </span>
                 <button
                   type="button"
                   onClick={() => setExpanded(allExpanded ? [] : allKeys)}

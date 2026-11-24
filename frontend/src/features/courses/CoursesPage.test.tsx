@@ -67,7 +67,7 @@ describe('CoursesPage', () => {
     expect(calls.find((c) => c.key === 'GET /offerings')?.url.searchParams.get('academic_year')).toBe('2026')
     expect(within(screen.getByText('2301170').closest('tr') as HTMLElement).getByText('Summer')).toBeInTheDocument()
     const unassigned = screen.getByText('2301107').closest('tr') as HTMLElement
-    expect(within(unassigned).getByText('0 assigned')).toBeInTheDocument()
+    expect(within(unassigned).getByText('No users assigned')).toBeInTheDocument()
     expect(within(unassigned).getByText('Sem 1')).toBeInTheDocument()
   })
 
@@ -97,9 +97,9 @@ describe('CoursesPage', () => {
     await screen.findByText('Computer Programming')
 
     await user.click(screen.getByRole('checkbox', { name: 'Select 2301170' }))
-    await user.click(screen.getByRole('button', { name: /Delete Selected \(1\)/ }))
-    const dialog = await screen.findByRole('dialog', { name: 'Confirm Delete Course' })
-    expect(within(dialog).getByText(/Warning: Uploaded Files Affected/)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /Delete selected courses \(1\)/ }))
+    const dialog = await screen.findByRole('dialog', { name: 'Delete course 2301170?' })
+    expect(within(dialog).getByText(/Warning: uploaded course packages will be lost/)).toBeInTheDocument()
     expect(within(dialog).getByText('2301170 - Computer Programming')).toBeInTheDocument()
   })
 
@@ -109,11 +109,11 @@ describe('CoursesPage', () => {
     renderApp(<CoursesPage />, '/courses')
     await screen.findByText('Computer Programming')
 
-    await user.click(screen.getByRole('button', { name: 'Add New Course' }))
-    await user.click(await screen.findByRole('tab', { name: 'Upload CSV' }))
+    await user.click(screen.getByRole('button', { name: 'Add courses' }))
+    await user.click(await screen.findByRole('tab', { name: 'Import from spreadsheet' }))
     const dialog = await screen.findByRole('dialog')
     expect(within(dialog).getByText(/Select a curriculum first/)).toBeInTheDocument()
     expect(within(dialog).getByRole('button', { name: 'Choose file' })).toBeDisabled()
-    expect(within(dialog).getByRole('button', { name: 'Apply' })).toBeDisabled()
+    expect(within(dialog).getByRole('button', { name: 'Import courses and permissions' })).toBeDisabled()
   })
 })

@@ -7,11 +7,10 @@ import { Count, FilterToolbar } from '../../components/ui/FilterToolbar'
 import { PageSpinner } from '../../components/ui/Spinner'
 import { plural } from '../../lib/format'
 import { sortRows, useSort } from '../../lib/useSort'
-import { DeptCurriculumFilters } from '../shared/DeptCurriculumFilters'
+import { ContextBar } from '../shared/ContextBar'
 import { orgPills } from '../shared/orgPills'
 import { useOrgFilters } from '../shared/useOrgFilters'
 import { useOrgOptions } from '../shared/useOrgOptions'
-import { YearSelect } from '../shared/YearSelect'
 import { useOfferings } from './api'
 import { AssignUserModal } from './components/AssignUserModal'
 import { ConfirmDeleteModal } from './components/ConfirmDeleteModal'
@@ -79,36 +78,33 @@ export function CoursesPage() {
       <div className="space-y-4">
         <PageHeader
           title="Courses"
+          subtitle="Set up the courses offered each semester and choose which instructors and staff can upload or download each course's portfolio."
           actions={
             <>
               {selectedOfferings.length > 0 && (
                 <Button variant="danger" icon={Trash2} onClick={() => setDialog({ kind: 'delete', offerings: selectedOfferings })}>
-                  Delete Selected ({selectedOfferings.length})
+                  Delete selected courses ({selectedOfferings.length})
                 </Button>
               )}
               <Button icon={Plus} onClick={() => setDialog({ kind: 'form', offering: null })} disabled={year === undefined || org.isLoading}>
-                Add New Course
+                Add courses
               </Button>
             </>
           }
         />
-        <div className="flex flex-wrap items-center gap-2.5">
-          <DeptCurriculumFilters
-            departments={org.departments}
-            curricula={org.curricula}
-            departmentId={departmentId}
-            curriculumId={curriculumId}
-            onDepartmentChange={filters.setDepartment}
-            onCurriculumChange={filters.setCurriculum}
-          />
-          <YearSelect value={year} years={filters.years} onChange={filters.setYear} />
-        </div>
+        <ContextBar
+          noun="courses"
+          filters={filters}
+          departments={org.departments}
+          curricula={org.curricula}
+          hint="Importing a spreadsheet of courses needs one curriculum chosen."
+        />
       </div>
 
       <FilterToolbar
         search={filters.search}
         onSearch={filters.setSearch}
-        placeholder="Search course ID, name, department, curriculum..."
+        placeholder="Search by course ID, name, department or curriculum…"
         summary={
           <>
             Showing <Count>{rows.length}</Count> {plural(rows.length, 'course')} in <span className="font-semibold text-indigo-600">{year ?? '…'}</span>
@@ -126,6 +122,7 @@ export function CoursesPage() {
           <OfferingTable
             rows={rows}
             year={year}
+            hasContext={Boolean(departmentId || curriculumId)}
             sort={sort}
             selected={visibleSelected}
             expanded={expanded}

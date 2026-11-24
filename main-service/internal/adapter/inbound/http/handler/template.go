@@ -21,6 +21,8 @@ func NewTemplateHandler(templates port.TemplateService) *TemplateHandler {
 func (h *TemplateHandler) Register(rg *gin.RouterGroup) {
 	rg.GET("/templates/instructor-package.zip", h.InstructorPackage)
 	rg.GET("/templates/course-instructor-mapping.csv", h.MappingCSV)
+	rg.GET("/templates/course-instructor-mapping.xlsx", h.mappingXLSX(false, "course-instructor-mapping.xlsx"))
+	rg.GET("/templates/course-instructor-mapping-example.xlsx", h.mappingXLSX(true, "course-instructor-mapping-example.xlsx"))
 }
 
 func (h *TemplateHandler) InstructorPackage(c *gin.Context) {
@@ -39,4 +41,19 @@ func (h *TemplateHandler) MappingCSV(c *gin.Context) {
 	hdr.Set("Content-Disposition", contentDisposition("attachment", "course-instructor-mapping.csv"))
 	hdr.Set("Cache-Control", "no-cache")
 	c.Data(http.StatusOK, "text/csv; charset=utf-8", h.templates.CourseMappingCSV())
+}
+
+const xlsxContentType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+
+func (h *TemplateHandler) mappingXLSX(example bool, filename string) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		data, err := h.templates.CourseMappingXLSX(example)
+		if err != nil {
+			writeError(c, err)
+			return
+		}
+		c.Writer.Header().Set("Content-Disposition", contentDisposition("attachment", filename))
+		c.Writer.Header().Set("Cache-Control", "no-cache")
+		c.Data(http.StatusOK, xlsxContentType, data)
+	}
 }

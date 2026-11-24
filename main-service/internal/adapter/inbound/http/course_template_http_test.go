@@ -56,11 +56,7 @@ var _ = Describe("course template (System Config) over HTTP", func() {
 		return b.Bytes()
 	}
 	core := func(prefix string) []string {
-		var out []string
-		for _, p := range validation.CoreCSVPaths() {
-			out = append(out, prefix+p)
-		}
-		return out
+		return []string{prefix + validation.MetadataPath}
 	}
 
 	BeforeEach(func() {
@@ -127,7 +123,7 @@ var _ = Describe("course template (System Config) over HTTP", func() {
 			for _, m := range []string{"GET", "PUT", "DELETE"} {
 				var body []byte
 				if m == "PUT" {
-					body = zipOf(core("")...)
+					body = zipOf(core("course-id-course-name/")...)
 				}
 				w := call(role, m, body)
 				Expect(w.Code).To(Equal(http.StatusForbidden), "%s %s", role, m)
@@ -152,29 +148,26 @@ var _ = Describe("course template (System Config) over HTTP", func() {
 			Expect(files.Has(port.CourseTemplateKey)).To(BeFalse())
 		},
 		Entry("not a zip", []byte("this is not a zip"), "not a valid zip"),
-		Entry("zip-slip ..", zipOf(append(core(""), "../evil.txt")...), "unsafe path"),
-		Entry("absolute path", zipOf(append(core(""), "/etc/passwd")...), "unsafe path"),
-		Entry("backslash", zipOf(append(core(""), `a\b.txt`)...), "unsafe path"),
-		Entry("missing core csv", zipOf(core("")[:3]...), "missing required files", validation.CoreCSVPaths()[3]),
-		Entry("csvs split over two folders", zipOf(append(core("a/")[:2], core("b/")[2:]...)...), "missing required files"),
+		Entry("zip-slip ..", zipOf(append(core("course-id-course-name/"), "../evil.txt")...), "unsafe path"),
+		Entry("absolute path", zipOf(append(core("course-id-course-name/"), "/etc/passwd")...), "unsafe path"),
+		Entry("backslash", zipOf(append(core("course-id-course-name/"), `a\b.txt`)...), "unsafe path"),
+		Entry("no metadata.xlsx", zipOf("README_FIRST.txt", "course-id-course-name/02-textbook/a.pdf"), "missing required files", validation.MetadataPath),
+		Entry("metadata.xlsx at the zip root", zipOf(validation.MetadataPath), "missing required files"),
+		Entry("old csv layout", zipOf("course/00-meta/instructor_course_identity_template.csv"), "missing required files"),
 	)
 
 	It("rejects a file over MAX_TEMPLATE_MB with 413", func() {
-		big := zipOf(core("")...)
+		big := zipOf(core("course-id-course-name/")...)
 		big = append(big, make([]byte, maxMB<<20)...)
 		w := call(domain.RoleSuperAdmin, "PUT", big)
 		Expect(w.Code).To(Equal(http.StatusRequestEntityTooLarge))
 		Expect(errMsg(w)).To(Equal("file too large (max 1 MB)"))
 	})
 
-	DescribeTable("accepts the core CSVs at the root or under one top folder",
-		func(prefix string) {
-			w := call(domain.RoleSuperAdmin, "PUT", zipOf(core(prefix)...))
-			Expect(w.Code).To(Equal(http.StatusOK), w.Body.String())
-		},
-		Entry("root", ""),
-		Entry("one top folder", "course-id-course-name/"),
-	)
+	It("accepts guide files at the zip root next to one course folder", func() {
+		w := call(domain.RoleSuperAdmin, "PUT", zipOf(append(core("course-id-course-name/"), "README_FIRST.txt", "INSTRUCTOR_GUIDE.md")...))
+		Expect(w.Code).To(Equal(http.StatusOK), w.Body.String())
+	})
 
 	It("PUT -> GET custom -> download streams the custom bytes -> DELETE -> default", func() {
 		custom := zipOf(core("top/")...)

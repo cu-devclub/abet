@@ -18,6 +18,8 @@ const SEMESTER_FILTER_OPTIONS = SEMESTER_OPTIONS.map((o) => ({ value: o.value, l
 interface PortfolioTableProps {
   rows: PortfolioRow[]
   year: number
+  /** A department or curriculum is chosen (changes the empty-state advice). */
+  hasContext: boolean
   sort: SortState<PortfolioSortField>
   selected: string[]
   semesters: number[]
@@ -32,6 +34,7 @@ interface PortfolioTableProps {
 export function PortfolioTable({
   rows,
   year,
+  hasContext,
   sort,
   selected,
   semesters,
@@ -98,9 +101,9 @@ export function PortfolioTable({
                 {row.pdf_available && row.can_download && (
                   <IconButton icon={Download} label={`Download ${row.course_code} portfolio PDF`} tone="green" onClick={() => onDownload(row)} />
                 )}
-                {failed && <IconButton icon={AlertTriangle} label="View Processing Errors" tone="red" onClick={() => onOpenIssues(row)} />}
+                {failed && <IconButton icon={AlertTriangle} label="View processing errors" tone="red" onClick={() => onOpenIssues(row)} />}
                 {row.can_upload && (
-                  <IconButton icon={UploadCloud} label={failed ? 'Re-upload Files' : 'Upload Files'} tone="indigo" onClick={() => onUpload(row)} />
+                  <IconButton icon={UploadCloud} label={failed ? 'Re-upload course package' : 'Upload course package'} tone="indigo" onClick={() => onUpload(row)} />
                 )}
               </td>
             </tr>
@@ -109,7 +112,11 @@ export function PortfolioTable({
         {rows.length === 0 && (
           <tr>
             <td colSpan={7}>
-              <EmptyState>No courses found matching the selected filters for academic year {year}.</EmptyState>
+              <EmptyState>
+                {hasContext
+                  ? `No courses match this department, curriculum and filters for ${year}. Try another year or clear the filters.`
+                  : `No courses for ${year} yet. Choose a department and curriculum above. Courses are added on the Courses page.`}
+              </EmptyState>
             </td>
           </tr>
         )}

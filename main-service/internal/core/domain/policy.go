@@ -43,6 +43,7 @@ func (r Role) Rank() int {
 // Actor is the authenticated caller, rebuilt from main_db on every request.
 type Actor struct {
 	UserID       uuid.UUID
+	Name         string
 	Email        string
 	Role         Role
 	DepartmentID *uuid.UUID

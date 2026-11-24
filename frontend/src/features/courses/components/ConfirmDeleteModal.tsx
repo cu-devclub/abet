@@ -31,8 +31,8 @@ export function ConfirmDeleteModal({ offerings, onClose, onDeleted }: ConfirmDel
   return (
     <ConfirmDialog
       isOpen
-      title="Confirm Delete Course"
-      confirmLabel="Delete"
+      title={single ? `Delete course ${single.course_code}?` : `Delete ${offerings.length} courses?`}
+      confirmLabel={single ? 'Delete course' : `Delete ${offerings.length} courses`}
       loading={removeOne.isPending || removeMany.isPending}
       onClose={onClose}
       onConfirm={confirm}
@@ -43,9 +43,9 @@ export function ConfirmDeleteModal({ offerings, onClose, onDeleted }: ConfirmDel
             <div className="flex items-start">
               <AlertCircle className="w-5 h-5 text-red-600 mr-2 shrink-0 mt-0.5" />
               <div>
-                <p className="font-semibold text-sm">Warning: Uploaded Files Affected</p>
+                <p className="font-semibold text-sm">Warning: uploaded course packages will be lost</p>
                 <p className="text-xs text-red-700 mt-1">
-                  The following course(s) have uploaded portfolios. Deleting them will permanently delete their submissions and generated files:
+                  The following course(s) already have uploaded course packages. Deleting them permanently removes those packages and their generated portfolio PDFs:
                 </p>
               </div>
             </div>

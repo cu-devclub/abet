@@ -124,7 +124,7 @@ Security: see [security-and-permissions.md](security-and-permissions.md#what-is-
 
 ## System Config (course template)
 
-Super admins replace the course template zip that everyone downloads ("Download Template" on Course Portfolios) on the **System Config** page (`/config`). The zip must contain the 4 core CSV templates; it is validated on upload (zip, size <= `MAX_TEMPLATE_MB`, safe paths). The custom file is the MinIO object `config/course-template.zip`; without it the built-in folder (`INSTRUCTOR_PACKAGE_DIR`) is zipped on the fly.
+Super admins replace the course template zip that everyone downloads ("Download Template" on Course Portfolios) on the **System Config** page (`/config`). The zip must contain `01-meta/metadata.xlsx` inside one course folder (guide files at the zip root are allowed); it is validated on upload (zip, size <= `MAX_TEMPLATE_MB`, safe paths). The custom file is the MinIO object `config/course-template.zip`; without it the built-in folder (`INSTRUCTOR_PACKAGE_DIR`) is zipped on the fly.
 
 Reset to the default: "Restore default" on the page, or `DELETE /api/v1/config/course-template`, or delete the object `config/course-template.zip` in the MinIO console. If MinIO errors while serving a download, main-service logs it and serves the default instead.
 
@@ -236,3 +236,5 @@ Prereq: in `.env` set `GOOGLE_CLIENT_ID/SECRET`, `SUPER_ADMIN_EMAILS=<your chula
 9. Wait/inspect: `SESSION_TTL_HOURS` (12) expiry → next API call returns 401 and the UI goes to `/login`.
 
 Note: the authenticated smoke of the **production** stack was not automated during development (the dev stack passed 43 e2e tests three times, and prod passed the unauthenticated checks); this checklist is that acceptance test.
+
+The same page has an **Institution** card (university name, school name). They are stored in the table `system_settings` (migration `000002`) and printed on every portfolio built afterwards. To clear them, save empty values.

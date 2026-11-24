@@ -21,6 +21,8 @@ interface SearchableSelectProps {
   required?: boolean
   /** Show the search box (default true; turn off for short lists). */
   searchable?: boolean
+  /** Larger, full-width control for page context bars; the caption is rendered by the caller. */
+  prominent?: boolean
 }
 
 export function SearchableSelect({
@@ -34,6 +36,7 @@ export function SearchableSelect({
   className,
   required = false,
   searchable = true,
+  prominent = false,
 }: SearchableSelectProps) {
   const [isOpen, setIsOpen] = useState(false)
   const [search, setSearch] = useState('')
@@ -74,6 +77,7 @@ export function SearchableSelect({
       <div
         className={cn(
           'flex items-center gap-2 bg-white border rounded-lg shadow-2xs px-3 py-1.5 text-sm transition-all',
+          prominent && 'py-2.5 text-base border-indigo-300',
           disabled ? 'opacity-60 bg-gray-50 border-gray-200' : 'hover:border-indigo-300 border-gray-300',
           isOpen && 'ring-2 ring-indigo-500/20 border-indigo-500',
         )}
@@ -89,18 +93,18 @@ export function SearchableSelect({
             setIsOpen(!isOpen)
             setSearch('')
           }}
-          className="flex items-center gap-2 cursor-pointer disabled:cursor-not-allowed focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 rounded"
+          className={cn('flex items-center gap-2 cursor-pointer disabled:cursor-not-allowed focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 rounded', prominent && 'w-full min-w-0')}
         >
           {Icon && <Icon size={14} className="text-gray-400 shrink-0" />}
-          <span className="text-xs font-semibold text-gray-500 uppercase tracking-wide shrink-0">{label}:</span>
+          {!prominent && <span className="text-xs font-semibold text-gray-500 uppercase tracking-wide shrink-0">{label}:</span>}
           <span
-            className={cn('font-semibold truncate max-w-[190px] text-left', value ? 'text-indigo-700' : 'text-gray-700')}
+            className={cn('font-semibold truncate text-left', prominent ? 'flex-1' : 'max-w-[190px]', value ? 'text-indigo-700' : 'text-gray-700')}
             title={selected ? selected.label : allLabel}
           >
             {selected ? selected.label : allLabel}
           </span>
-          {(required || !value) && (
-            <ChevronDown size={14} className={cn('text-gray-400 transition-transform', isOpen && 'rotate-180 text-indigo-600')} />
+          {(required || !value || prominent) && (
+            <ChevronDown size={14} className={cn('text-gray-400 transition-transform shrink-0', isOpen && 'rotate-180 text-indigo-600')} />
           )}
         </button>
         {value && !disabled && !required && (

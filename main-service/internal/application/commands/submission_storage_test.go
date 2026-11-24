@@ -88,9 +88,7 @@ var _ = Describe("submission use cases against a mocked Storage", func() {
 			tmpEmpty()
 
 			bad := validPackageZip(func(f map[string][]byte) {
-				for _, k := range []string{"02-textbook/textbook-part01.pdf", "02-textbook/textbook-part02.pdf", "02-textbook/textbook-part03.pdf"} {
-					delete(f, k)
-				}
+				delete(f, "90-grades/overall-grades.pdf")
 			})
 			var created *domain.Submission
 			repo.EXPECT().Create(ctx, gomock.Any()).DoAndReturn(func(_ context.Context, s *domain.Submission) error { created = s; return nil })

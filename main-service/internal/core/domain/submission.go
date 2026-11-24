@@ -101,6 +101,21 @@ func (o OfferingInfo) Scope() OfferingScope {
 	return OfferingScope{CurriculumID: o.Curriculum.ID, DepartmentID: o.DepartmentID}
 }
 
+// CourseInfo is the system-side data (payload v3) the worker puts on the portfolio; school and university come from System Config.
+type CourseInfo struct {
+	CourseCode     string
+	CourseName     string
+	CurriculumName string
+	DepartmentName string
+	SchoolName     string
+	UniversityName string
+	Semester       int
+	AcademicYear   int
+	SemesterLabel  string
+	PreparedBy     string
+	PreparedDate   string // YYYY-MM-DD
+}
+
 // BuildJob is the message published to the portfolio worker (JSON field names are the worker's contract).
 type BuildJob struct {
 	JobID                 uuid.UUID
@@ -109,6 +124,7 @@ type BuildJob struct {
 	CoverKey              string // object key of the curriculum cover; empty = default cover
 	OutputPrefix          string // object key prefix the worker writes its results to ("outputs/<sid>/")
 	DeleteZipOnCompletion bool
+	CourseInfo            CourseInfo
 }
 
 // BuildStatusEvent is a result message of the worker (success or failed).

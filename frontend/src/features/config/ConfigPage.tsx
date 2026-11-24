@@ -1,17 +1,66 @@
-import { useRef, useState, type ChangeEvent } from 'react'
+import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react'
 import { Download, RotateCcw, Upload } from 'lucide-react'
 import { PageHeader } from '../../components/layout/PageHeader'
 import { Alert } from '../../components/ui/Alert'
 import { Badge } from '../../components/ui/Badge'
 import { Button } from '../../components/ui/Button'
+import { Field, TextInput } from '../../components/ui/Field'
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog'
 import { Spinner } from '../../components/ui/Spinner'
 import { useToast } from '../../components/ui/useToast'
 import { formatBytes, formatDateTime } from '../../lib/format'
 import { useDownloadTemplate } from '../portfolios/api'
-import { useCourseTemplate, useRestoreCourseTemplate, useUploadCourseTemplate } from './api'
+import { useCourseTemplate, useInstitution, useRestoreCourseTemplate, useSaveInstitution, useUploadCourseTemplate } from './api'
 
 const MAX_MB = 20
+
+function InstitutionCard() {
+  const toast = useToast()
+  const query = useInstitution()
+  const save = useSaveInstitution()
+  const [university, setUniversity] = useState('')
+  const [school, setSchool] = useState('')
+  const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (!query.data) return
+    setUniversity(query.data.university_name)
+    setSchool(query.data.school_name)
+  }, [query.data])
+
+  function onSubmit(event: FormEvent) {
+    event.preventDefault()
+    setError(null)
+    save.mutate(
+      { university_name: university.trim(), school_name: school.trim() },
+      {
+        onSuccess: () => toast.success('Institution saved.'),
+        onError: (e) => setError(e.message),
+      },
+    )
+  }
+
+  return (
+    <section className="bg-white border border-gray-200 rounded-xl shadow-sm p-6 space-y-4">
+      <h2 className="text-lg font-semibold text-gray-900">Institution</h2>
+      <p className="text-sm text-gray-500">Printed on the title page of every generated course portfolio.</p>
+      {query.isLoading && <Spinner />}
+      {query.isError && <Alert>Could not load the institution settings.</Alert>}
+      <form onSubmit={onSubmit} className="space-y-4 max-w-xl">
+        <Field label="University name">
+          <TextInput value={university} maxLength={200} onChange={(e) => setUniversity(e.target.value)} />
+        </Field>
+        <Field label="School name">
+          <TextInput value={school} maxLength={200} onChange={(e) => setSchool(e.target.value)} />
+        </Field>
+        {error && <Alert>{error}</Alert>}
+        <Button type="submit" loading={save.isPending} disabled={!query.data}>
+          Save
+        </Button>
+      </form>
+    </section>
+  )
+}
 
 export function ConfigPage() {
   const toast = useToast()
@@ -41,6 +90,7 @@ export function ConfigPage() {
   return (
     <div className="p-6 space-y-5 w-full">
       <PageHeader title="System Config" subtitle="Settings that apply to the whole system. Super admin only." />
+      <InstitutionCard />
       <section className="bg-white border border-gray-200 rounded-xl shadow-sm p-6 space-y-4">
         <div className="flex flex-wrap items-center gap-3">
           <h2 className="text-lg font-semibold text-gray-900">Course portfolio template</h2>
@@ -54,8 +104,8 @@ export function ConfigPage() {
           </p>
         )}
         <p className="text-sm text-gray-500">
-          The folder and CSV templates instructors fill in before uploading a course portfolio. Users get it from Download Template on
-          Course Portfolios and in the upload dialog. The zip must contain the 4 core CSV templates.
+          The folder template instructors fill in before uploading a course portfolio. Users get it from Download Template on
+          Course Portfolios and in the upload dialog. The zip must contain 01-meta/metadata.xlsx.
         </p>
         {error && <Alert>{error}</Alert>}
         <div className="flex flex-wrap gap-3">
@@ -63,7 +113,11 @@ export function ConfigPage() {
             variant="secondary"
             icon={Download}
             loading={download.isPending}
-            onClick={() => download.mutate('instructor-package.zip', { onSuccess: () => toast.success('Downloaded course-template.zip.') })}
+            onClick={() =>
+              download.mutate('instructor-package.zip', {
+                onSuccess: () => toast.success('Downloaded course-template.zip.'),
+              })
+            }
           >
             Download current
           </Button>

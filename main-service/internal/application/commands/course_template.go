@@ -9,7 +9,6 @@ import (
 	"os"
 	"path"
 	"slices"
-	"sort"
 	"strings"
 
 	"abet/main-service/internal/core/domain"
@@ -56,43 +55,37 @@ func (h *PutCourseTemplateHandler) Execute(ctx context.Context, actor *domain.Ac
 	return statCourseTemplate(ctx, h.storage)
 }
 
-// checkCourseTemplateZip rejects non-zips, unsafe entry paths and zips without the four core CSV templates.
+// checkCourseTemplateZip rejects non-zips, unsafe entry paths and zips without 01-meta/metadata.xlsx in a course folder.
+// Guide files at the zip root are allowed.
 func checkCourseTemplateZip(r io.ReaderAt, size int64) error {
 	zr, err := zip.NewReader(r, size)
 	if err != nil {
 		return fmt.Errorf("%w: the file is not a valid zip archive", domain.ErrInvalidInput)
 	}
-	names := map[string]bool{}
-	tops := map[string]bool{"": true}
+	var tops []string
+	found := false
+	seen := map[string]bool{}
 	for _, f := range zr.File {
 		n := f.Name
 		if strings.HasPrefix(n, "/") || strings.Contains(n, "\\") || slices.Contains(strings.Split(n, "/"), "..") {
 			return fmt.Errorf("%w: the zip contains an unsafe path (%q)", domain.ErrInvalidInput, n)
 		}
-		names[n] = true
-		if top, _, ok := strings.Cut(n, "/"); ok {
-			tops[top+"/"] = true
+		if top, rest, ok := strings.Cut(n, "/"); ok && rest != "" && top != "__MACOSX" && !seen[top] {
+			seen[top] = true
+			tops = append(tops, top)
+		}
+		if strings.HasSuffix(n, "/"+validation.MetadataPath) && strings.Count(n, "/") == 2 {
+			found = true
 		}
 	}
-	// The CSVs sit at the zip root or under one top folder: report the prefix with the fewest missing files.
-	var best []string
-	found := false
-	for prefix := range tops {
-		var missing []string
-		for _, p := range validation.CoreCSVPaths() {
-			if !names[prefix+p] {
-				missing = append(missing, path.Join(strings.TrimSuffix(prefix, "/"), p))
-			}
-		}
-		sort.Strings(missing)
-		if !found || len(missing) < len(best) || (len(missing) == len(best) && strings.Join(missing, ",") < strings.Join(best, ",")) {
-			best, found = missing, true
-		}
+	if found {
+		return nil
 	}
-	if len(best) > 0 {
-		return fmt.Errorf("%w: the zip is missing required files: %s", domain.ErrInvalidInput, strings.Join(best, ", "))
+	folder := "<course-folder>"
+	if len(tops) == 1 {
+		folder = tops[0]
 	}
-	return nil
+	return fmt.Errorf("%w: the zip is missing required files: %s", domain.ErrInvalidInput, path.Join(folder, validation.MetadataPath))
 }
 
 // GetCourseTemplateHandler implements port.GetCourseTemplateUseCase.

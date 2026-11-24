@@ -95,6 +95,13 @@ type SubmissionIssue struct {
 	SortOrder    int32     `json:"sort_order"`
 }
 
+type SystemSetting struct {
+	Key       string        `json:"key"`
+	Value     string        `json:"value"`
+	UpdatedAt time.Time     `json:"updated_at"`
+	UpdatedBy uuid.NullUUID `json:"updated_by"`
+}
+
 type User struct {
 	ID           uuid.UUID     `json:"id"`
 	Email        string        `json:"email"`

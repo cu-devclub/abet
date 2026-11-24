@@ -74,7 +74,7 @@ function PlanView({ plan }: { plan: ImportPlan }) {
       {plan.errors.length > 0 && (
         <Alert>
           <p className="font-semibold mb-1">
-            {plan.errors.length} error{plan.errors.length === 1 ? '' : 's'} found — fix the CSV and choose it again. Nothing will be applied until the file is valid.
+            {plan.errors.length} error{plan.errors.length === 1 ? '' : 's'} found — fix the file and choose it again. Nothing will be applied until the file is valid.
           </p>
           <ul className="list-disc list-inside text-xs space-y-0.5 max-h-32 overflow-y-auto">
             {plan.errors.map((err, index) => (
@@ -196,12 +196,12 @@ export function ImportMappingModal({ curriculum, year, onClose, onSwitchToSingle
     if (!picked || !req) return
     setPlan(null)
     setError('')
-    if (!picked.name.toLowerCase().endsWith('.csv')) {
-      setError('Please choose a .csv file.')
+    if (!/\.(xlsx|csv)$/i.test(picked.name)) {
+      setError('Please choose an .xlsx or .csv file.')
       return
     }
     if (picked.size > limits.importBytes) {
-      setError(`This file is ${formatBytes(picked.size)}. The CSV can be at most ${limits.config.max_import_mb} MB.`)
+      setError(`This file is ${formatBytes(picked.size)}. The file can be at most ${limits.config.max_import_mb} MB.`)
       return
     }
     setFile(picked)
@@ -220,7 +220,7 @@ export function ImportMappingModal({ curriculum, year, onClose, onSwitchToSingle
     setError('')
     apply.mutate(req, {
       onSuccess: () => {
-        toast.success('Import applied.')
+        toast.success('Courses and permissions imported.')
         onClose()
       },
       onError: handleFailure,
@@ -233,7 +233,7 @@ export function ImportMappingModal({ curriculum, year, onClose, onSwitchToSingle
     <Modal
       isOpen
       onClose={onClose}
-      title="Add New Course"
+      title="Add courses"
       maxWidth="max-w-4xl"
       footer={
         <>
@@ -241,7 +241,7 @@ export function ImportMappingModal({ curriculum, year, onClose, onSwitchToSingle
             Cancel
           </Button>
           <Button onClick={applyPlan} disabled={!canApply} loading={apply.isPending}>
-            Apply
+            Import courses and permissions
           </Button>
         </>
       }
@@ -270,12 +270,11 @@ export function ImportMappingModal({ curriculum, year, onClose, onSwitchToSingle
             </div>
           </div>
         ) : (
-          <Alert variant="warning">Select a curriculum first. Use the Curriculum filter on the Courses page, then open this dialog again.</Alert>
+          <Alert variant="warning">Select a curriculum first. Choose it in the bar at the top of the Courses page, then open this dialog again.</Alert>
         )}
 
         <Alert variant="info">
-          One-shot batch for the selected curriculum and year: courses missing from the file are removed unless they already have uploads, and the course access
-          of every course in the file mirrors the CSV.
+          Use one spreadsheet to set up a whole curriculum and year at once: it lists each course and who can upload or download its portfolio. Courses missing from the file are removed unless they already have uploaded packages, and each listed course's permissions are replaced by what the file says.
         </Alert>
 
         {error && <Alert>{error}</Alert>}
@@ -305,27 +304,37 @@ export function ImportMappingModal({ curriculum, year, onClose, onSwitchToSingle
           </div>
         ) : (
           <FileDropzone
-            accept=".csv,text/csv"
+            accept=".xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv"
             disabled={!curriculum}
-            inputLabel="Mapping CSV"
+            inputLabel="Mapping file (XLSX or CSV)"
             onFiles={choose}
             title={
               <>
-                <span className="text-indigo-600 font-semibold">Click to upload</span> or drag the course–instructor mapping CSV here
+                <span className="text-indigo-600 font-semibold">Click to upload</span> or drag the course–instructor mapping XLSX (or CSV) here
               </>
             }
             hint={`Columns: course id, course name, semester, user email, user role, upload permission, download permission (max ${limits.config.max_import_mb} MB)`}
           />
         )}
 
-        <button
-          type="button"
-          onClick={() => template.mutate('course-instructor-mapping.csv')}
-          disabled={template.isPending}
-          className="text-xs font-medium text-indigo-600 hover:text-indigo-800 underline cursor-pointer disabled:opacity-50"
-        >
-          Download sample CSV template
-        </button>
+        <div className="flex flex-wrap gap-4">
+          <button
+            type="button"
+            onClick={() => template.mutate('course-instructor-mapping.xlsx')}
+            disabled={template.isPending}
+            className="text-xs font-medium text-indigo-600 hover:text-indigo-800 underline cursor-pointer disabled:opacity-50"
+          >
+            Download blank spreadsheet template
+          </button>
+          <button
+            type="button"
+            onClick={() => template.mutate('course-instructor-mapping-example.xlsx')}
+            disabled={template.isPending}
+            className="text-xs font-medium text-indigo-600 hover:text-indigo-800 underline cursor-pointer disabled:opacity-50"
+          >
+            Download filled-in example (6 rows)
+          </button>
+        </div>
 
         {preview.isPending && <p className="text-sm text-gray-500">Checking the file…</p>}
         {plan && <PlanView plan={plan} />}

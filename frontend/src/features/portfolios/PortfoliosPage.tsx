@@ -8,11 +8,10 @@ import { PageSpinner } from '../../components/ui/Spinner'
 import { useToast } from '../../components/ui/useToast'
 import { plural, semesterText } from '../../lib/format'
 import { sortRows, useSort } from '../../lib/useSort'
-import { DeptCurriculumFilters } from '../shared/DeptCurriculumFilters'
+import { ContextBar } from '../shared/ContextBar'
 import { orgPills } from '../shared/orgPills'
 import { useOrgFilters } from '../shared/useOrgFilters'
 import { useOrgOptions } from '../shared/useOrgOptions'
-import { YearSelect } from '../shared/YearSelect'
 import { useBulkDownload, useDownloadPortfolio, useDownloadTemplate, usePortfolios } from './api'
 import { BulkDownloadBar } from './components/BulkDownloadBar'
 import { IssuesModal } from './components/IssuesModal'
@@ -38,7 +37,9 @@ function sortValue(row: PortfolioRow, field: PortfolioSortField): string | numbe
 
 function matchesSearch(row: PortfolioRow, query: string): boolean {
   const status = statusLabel(row.latest_submission?.status ?? null)
-  return [row.course_code, row.course_name, row.department.name, row.curriculum.name, status].some((v) => v.toLowerCase().includes(query))
+  return [row.course_code, row.course_name, row.department.name, row.curriculum.name, status].some((v) =>
+    v.toLowerCase().includes(query),
+  )
 }
 
 type IssuesTarget = { row: PortfolioRow; submissionId: string }
@@ -59,7 +60,11 @@ export function PortfoliosPage() {
     () =>
       year === undefined
         ? null
-        : { academic_year: year, department_id: departmentId || undefined, curriculum_id: curriculumId || undefined },
+        : {
+            academic_year: year,
+            department_id: departmentId || undefined,
+            curriculum_id: curriculumId || undefined,
+          },
     [year, departmentId, curriculumId],
   )
   const portfolios = usePortfolios(params)
@@ -68,7 +73,8 @@ export function PortfoliosPage() {
   const query = filters.search.trim().toLowerCase()
   const rows = useMemo(() => {
     const filtered = (portfolios.data ?? []).filter(
-      (row) => (filters.semesters.length === 0 || filters.semesters.includes(row.semester)) && (!query || matchesSearch(row, query)),
+      (row) =>
+        (filters.semesters.length === 0 || filters.semesters.includes(row.semester)) && (!query || matchesSearch(row, query)),
     )
     return sortRows(filtered, (row) => sortValue(row, sort.field), sort.direction)
   }, [portfolios.data, filters.semesters, query, sort.field, sort.direction])
@@ -90,7 +96,10 @@ export function PortfoliosPage() {
       {
         onSuccess: (name) => {
           const skipped = visibleSelected.length - downloadable.length
-          if (skipped > 0) toast.info(`Downloaded ${downloadable.length} PDFs (${skipped} selected ${plural(skipped, 'course has', 'courses have')} no generated PDF).`)
+          if (skipped > 0)
+            toast.info(
+              `Downloaded ${downloadable.length} PDFs (${skipped} selected ${plural(skipped, 'course has', 'courses have')} no generated PDF).`,
+            )
           else toast.success(`Downloaded ${downloadable.length} portfolio ${plural(downloadable.length, 'PDF')} (${name}).`)
         },
       },
@@ -101,7 +110,7 @@ export function PortfoliosPage() {
     const row = uploadRow
     setUploadRow(null)
     if (submission.status === 'invalid' && row) setIssues({ row, submissionId: submission.id })
-    else toast.success('Uploaded — generating PDF')
+    else toast.success('Course package uploaded — generating the portfolio PDF.')
   }
 
   const openIssues = (row: PortfolioRow) => {
@@ -113,6 +122,7 @@ export function PortfoliosPage() {
       <div className="space-y-4">
         <PageHeader
           title="Course Portfolios"
+          subtitle="Upload each course's package, follow its processing, and download the finished portfolio PDF."
           actions={
             <>
               {visibleSelected.length > 0 && (
@@ -122,38 +132,29 @@ export function PortfoliosPage() {
                 variant="secondary"
                 icon={FolderDown}
                 loading={template.isPending}
-                title="The folder structure and CSV templates to fill in before uploading a course portfolio"
+                title="A zip with the folder structure and metadata.xlsx to fill in before you upload a course package"
                 onClick={() =>
                   template.mutate('instructor-package.zip', {
-                    onSuccess: () => toast.success('Downloaded the course portfolio template (course-template.zip).'),
+                    onSuccess: () => toast.success('Downloaded the course template (course-template.zip).'),
                   })
                 }
               >
-                Download Template
+                Download course template
               </Button>
             </>
           }
         />
-        <div className="flex flex-wrap items-center gap-2.5">
-          <DeptCurriculumFilters
-            departments={org.departments}
-            curricula={org.curricula}
-            departmentId={departmentId}
-            curriculumId={curriculumId}
-            onDepartmentChange={filters.setDepartment}
-            onCurriculumChange={filters.setCurriculum}
-          />
-          <YearSelect value={year} years={filters.years} onChange={filters.setYear} />
-        </div>
+        <ContextBar noun="course portfolios" filters={filters} departments={org.departments} curricula={org.curricula} />
       </div>
 
       <FilterToolbar
         search={filters.search}
         onSearch={filters.setSearch}
-        placeholder="Search course ID, name, status..."
+        placeholder="Search by course ID, name or status…"
         summary={
           <>
-            Showing <Count>{rows.length}</Count> {plural(rows.length, 'course')} in <span className="font-semibold text-indigo-600">{year ?? '…'}</span>
+            Showing <Count>{rows.length}</Count> {plural(rows.length, 'course')} in{' '}
+            <span className="font-semibold text-indigo-600">{year ?? '…'}</span>
             {visibleSelected.length > 0 && (
               <span className="ml-1.5 text-indigo-600 font-semibold bg-indigo-50 px-2 py-0.5 rounded-full border border-indigo-200">
                 {visibleSelected.length} selected
@@ -173,6 +174,7 @@ export function PortfoliosPage() {
           <PortfolioTable
             rows={rows}
             year={year}
+            hasContext={Boolean(departmentId || curriculumId)}
             sort={sort}
             selected={visibleSelected}
             semesters={filters.semesters}

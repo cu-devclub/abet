@@ -16,17 +16,17 @@ var _ = Describe("ParseWorkerFailure", func() {
 			"Errors:\n" +
 			"  • Unexpected file name in 10-lectures: 10-lectures/Week1.pdf\n" +
 			"  • Invalid PDF content for file with .pdf extension: 20-assignments/asg01-high.pdf\n" +
-			"  • Row 3: invalid week 'Week 1'. Use integers.\n" +
+			"  • schedule!A3: invalid week 'Week 1'.\n" +
 			"  • Some brand new worker complaint\n" +
 			"\n--- Validation Report (/tmp/x/report.md) ---\n# Report\n  • not an error line\n"
 		issues := validation.ParseWorkerFailure(text)
 		Expect(titles(issues)).To(Equal([]string{
 			"Unexpected file name in 10-lectures: 10-lectures/Week1.pdf",
 			"Invalid PDF content for file with .pdf extension: 20-assignments/asg01-high.pdf",
-			"Row 3: invalid week 'Week 1'. Use integers",
+			"schedule!A3: invalid week 'Week 1'.",
 			"Some brand new worker complaint",
 		}))
-		Expect(codes(issues)).To(Equal([]string{"UNEXPECTED_FILE_NAME", "INVALID_PDF", "SCHEDULE_WEEK_INVALID", "BUILD_VALIDATION"}))
+		Expect(codes(issues)).To(Equal([]string{"UNEXPECTED_FILE_NAME", "INVALID_PDF", "BUILD_VALIDATION", "BUILD_VALIDATION"}))
 		Expect(issues[0].Stage).To(Equal(domain.StageNaming))
 		Expect(issues[0].Location).To(Equal("10-lectures/Week1.pdf"))
 		Expect(issues[0].SuggestedFix).NotTo(BeEmpty())
@@ -35,10 +35,10 @@ var _ = Describe("ParseWorkerFailure", func() {
 	})
 
 	It("accepts '-' bullets and CRLF", func() {
-		text := "Pipeline processing failed for job x: Validation failed for c.\r\nErrors:\r\n  - Missing required folder: 02-textbook\r\n  - Missing required file: 90-grades/instructor_course_grading_template.csv\r\n"
+		text := "Pipeline processing failed for job x: Validation failed for c.\r\nErrors:\r\n  - Missing required folder: 02-textbook\r\n  - Missing required file: 01-meta/metadata.xlsx\r\n"
 		Expect(titles(validation.ParseWorkerFailure(text))).To(Equal([]string{
 			"Missing required folder: 02-textbook",
-			"Missing required file: 90-grades/instructor_course_grading_template.csv",
+			"Missing required file: 01-meta/metadata.xlsx",
 		}))
 	})
 
@@ -49,24 +49,10 @@ var _ = Describe("ParseWorkerFailure", func() {
 		Expect(issues[0].Title).To(Equal("Submission zip must contain exactly one top-level folder. Found 3."))
 	})
 
-	It("maps a bare missing-columns failure to the right CSV", func() {
-		cases := map[string]string{
-			"Missing required columns: topic":                                "SCHEDULE_MISSING_COLUMNS",
-			"Missing required columns: component, weight_percent":            "GRADING_MISSING_COLUMNS",
-			"Missing required columns: program_name, school_name":            "IDENTITY_MISSING_COLUMNS",
-			"Missing required columns: ice_outcome_7, prepared_by":           "SYLLABUS_MISSING_COLUMNS",
-			"Missing required columns: course_name":                          "SYLLABUS_MISSING_COLUMNS",
-			"Missing required columns: course_name, semester_label":          "IDENTITY_MISSING_COLUMNS",
-			"No grading rows found in CSV.":                                  "GRADING_EMPTY",
-			"No non-template syllabus rows found in CSV.":                    "SYLLABUS_TEMPLATE_ONLY",
-			"Row 2: weight_percent must be numeric.":                         "GRADING_WEIGHT_NUMERIC",
-			"Identity CSV must contain exactly one populated row.":           "IDENTITY_ROW_COUNT",
-			"Row 2 missing required values: course_instructors, school_name": "ROW_MISSING_VALUES",
-		}
-		for msg, code := range cases {
-			issues := validation.ParseWorkerFailure("Pipeline processing failed for job j: " + msg)
-			Expect(codes(issues)).To(Equal([]string{code}), msg)
-		}
+	It("keeps worker messages it does not know (metadata.xlsx rules) as BUILD_VALIDATION", func() {
+		issues := validation.ParseWorkerFailure("Pipeline processing failed for job j: Validation failed for c.\nErrors:\n  - assessment!B3: percentage '15%' must be a whole number\n")
+		Expect(codes(issues)).To(Equal([]string{"BUILD_VALIDATION"}))
+		Expect(titles(issues)).To(Equal([]string{"assessment!B3: percentage '15%' must be a whole number"}))
 	})
 
 	It("falls back to BUILD_FAILED with the tail of the text and no traceback", func() {
@@ -103,19 +89,19 @@ var _ = Describe("ParseWorkerFailure with real worker output", func() {
 			"2026-10-09 15:39:13,195 [INFO] [Config] Initial validation failed for probe with 4 error(s). Attempting auto-repair...\n" +
 			"2026-10-09 15:39:13,224 [ERROR] [Config] Validation failed for probe with 4 error(s):\n" +
 			"  • Missing required folder: 90-grades\n" +
-			"  • Missing required file: 90-grades/instructor_course_grading_template.csv\n" +
+			"  • Missing required file: 01-meta/metadata.xlsx\n" +
 			"2026-10-09 15:39:13,224 [ERROR] [Config] --- Validation Report (probe-validation.md) ---\n" +
 			"# Validation Report: probe\n## Errors\n- Missing required folder: 90-grades\n" +
 			"Validation failed for probe.\nErrors:\n" +
 			"  • Missing required folder: 90-grades\n" +
-			"  • Missing required file: 90-grades/instructor_course_grading_template.csv\n" +
+			"  • Missing required file: 01-meta/metadata.xlsx\n" +
 			"  • Unexpected file name in 10-lectures: 10-lectures/Week1.pdf\n" +
 			"  • Invalid PDF content for file with .pdf extension: 10-lectures/Week1.pdf\n\n" +
 			"--- Validation Report (/tmp/x/probe-validation.md) ---\n# Validation Report: probe\n## Errors\n- Missing required folder: 90-grades\n"
 		issues := validation.ParseWorkerFailure(text)
 		Expect(titles(issues)).To(Equal([]string{
 			"Missing required folder: 90-grades",
-			"Missing required file: 90-grades/instructor_course_grading_template.csv",
+			"Missing required file: 01-meta/metadata.xlsx",
 			"Unexpected file name in 10-lectures: 10-lectures/Week1.pdf",
 			"Invalid PDF content for file with .pdf extension: 10-lectures/Week1.pdf",
 		}))

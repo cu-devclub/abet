@@ -56,7 +56,7 @@ Keys marked **secret** must be unique random values in production (`openssl rand
 | `MAX_UPLOAD_MB` | `300` | max portfolio zip (150 MB SRS limit x 2 margin, D11). main-service answers 413 above it | main, gateway | no |
 | `MAX_COVER_MB` | `20` | max cover PDF | main, gateway | no |
 | `MAX_TEMPLATE_MB` | `20` | max custom course template zip (System Config page) | main | no |
-| `MAX_IMPORT_MB` | `5` | max mapping CSV of the offerings import | main, gateway | no |
+| `MAX_IMPORT_MB` | `5` | max mapping file (XLSX/CSV) of the offerings import | main, gateway | no |
 | `BUILD_TIMEOUT_MINUTES` | `60` | a submission still waiting for the worker after this long becomes `failed` / `BUILD_TIMEOUT` (see [Stuck builds](operations.md#stuck-builds-never-processing-forever)) | main | no |
 | `RECONCILE_INTERVAL_SECONDS` | `60` | how often main-service looks for timed-out builds, checks the build queue and (hourly) cleans storage | main | no |
 | `PORTFOLIO_WORKER_REPLICAS` | `2` | number of portfolio-service worker containers (each builds one PDF at a time) | compose | no |

@@ -90,9 +90,9 @@ internal/testsupport/memstore          in-memory port.Storage for tests
 | mapping CSV import (T04) | `import.sql`, `port/import.go`, `application/importplan` (pure parser + planner), `commands/import.go`, `handler/import.go` | `/offerings/import/preview`, `/offerings/import/apply` |
 | covers (T04) | `covers.sql`, `port/cover.go`, `commands/cover.go`, `handler/cover.go` | `/curricula/{id}/cover` (PUT, GET, DELETE) |
 | submissions, portfolios (T05) | `submissions.sql`, `port/submission.go`, `commands/submission.go`, `queries/submission.go`, `handler/submission.go`, `core/validation`, `outbound/rabbitmq` | `/offerings/{id}/submissions` (POST, GET), `/submissions/{id}`, `/offerings/{id}/portfolio.pdf`, `/portfolios`, `/portfolios/download` |
-| templates (T05) | `outbound/templates`, `handler/template.go` | `/templates/instructor-package.zip`, `/templates/course-instructor-mapping.csv` |
+| templates (T05) | `outbound/templates`, `handler/template.go` | `/templates/instructor-package.zip`, `/templates/course-instructor-mapping.{csv,xlsx}`, `/templates/course-instructor-mapping-example.xlsx` |
 
-The mapping import is split into pure functions (`importplan.ParseCSV`, `importplan.BuildImportPlan`: no DB, no I/O) and
+The mapping import is split into pure functions (`importplan.ParseMapping` (xlsx by content, else CSV), `importplan.BuildImportPlan`: no DB, no I/O) and
 `ImportRepository.Apply`, which locks the scope offerings (`SELECT ... FOR UPDATE`), loads the state, runs the planner and writes the
 plan in ONE transaction. Offering deletes remove the submission objects (`uploads/<sid>.zip`, `portfolios/<sid>.pdf`,
 `outputs/<sid>/`) only after the commit, best effort.

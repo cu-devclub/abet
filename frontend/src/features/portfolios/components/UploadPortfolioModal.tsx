@@ -78,14 +78,14 @@ export function UploadPortfolioModal({ row, onClose, onUploaded }: UploadPortfol
     <Modal
       isOpen
       onClose={onClose}
-      title="Upload Course Portfolio Folder"
+      title="Upload course package"
       footer={
         <>
           <Button variant="secondary" onClick={onClose} disabled={upload.isPending}>
             Cancel
           </Button>
           <Button onClick={() => void submit()} disabled={!file || zipping !== null} loading={upload.isPending}>
-            Submit & Process
+            Upload and generate PDF
           </Button>
         </>
       }
@@ -118,16 +118,20 @@ export function UploadPortfolioModal({ row, onClose, onUploaded }: UploadPortfol
 
         {error && <Alert>{error}</Alert>}
 
+        <p className="text-sm text-gray-600">
+          Upload the folder you filled in from the course template. It is checked for problems, then the course portfolio PDF is generated.
+        </p>
+
         <div>
           <div className="flex items-center justify-between mb-2">
-            <span className="block text-sm font-medium text-gray-700">Upload Folder</span>
+            <span className="block text-sm font-medium text-gray-700">Course package (folder or .zip)</span>
             <button
               type="button"
               onClick={() => template.mutate('instructor-package.zip')}
               disabled={template.isPending}
               className="text-xs font-medium text-indigo-600 hover:text-indigo-800 underline cursor-pointer disabled:opacity-50"
             >
-              Download folder template
+              Download course template
             </button>
           </div>
 
@@ -146,7 +150,7 @@ export function UploadPortfolioModal({ row, onClose, onUploaded }: UploadPortfol
                 type="button"
                 onClick={() => setFile(null)}
                 disabled={busy}
-                aria-label="Remove selected folder"
+                aria-label="Remove selected course package"
                 className="p-1 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors cursor-pointer shrink-0 ml-2"
               >
                 <Trash2 size={16} />
@@ -165,7 +169,7 @@ export function UploadPortfolioModal({ row, onClose, onUploaded }: UploadPortfol
                   <span className="text-indigo-600 font-medium">Drag and drop</span> your folder here
                 </>
               }
-              hint={`Or choose a folder / a .zip file (max ${limits.config.max_upload_mb} MB). Files will be processed into a Course Portfolio PDF.`}
+              hint={`Or choose a folder / a .zip file (max ${limits.config.max_upload_mb} MB). The package is checked, then turned into the course portfolio PDF.`}
             />
           )}
         </div>

@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { apiDelete, apiGet, uploadWithProgress } from '../../lib/http'
+import { apiDelete, apiGet, apiPut, uploadWithProgress } from '../../lib/http'
 
 const MB = 1024 * 1024
 
@@ -26,7 +26,12 @@ export interface Limits {
 }
 
 export function limitsFrom(config: AppConfig): Limits {
-  return { uploadBytes: config.max_upload_mb * MB, coverBytes: config.max_cover_mb * MB, importBytes: config.max_import_mb * MB, config }
+  return {
+    uploadBytes: config.max_upload_mb * MB,
+    coverBytes: config.max_cover_mb * MB,
+    importBytes: config.max_import_mb * MB,
+    config,
+  }
 }
 
 export function useAppConfig(): Limits {
@@ -49,7 +54,10 @@ export interface CourseTemplateStatus {
 const TEMPLATE_KEY = ['config', 'course-template']
 
 export function useCourseTemplate() {
-  return useQuery({ queryKey: TEMPLATE_KEY, queryFn: () => apiGet<CourseTemplateStatus>('/config/course-template') })
+  return useQuery({
+    queryKey: TEMPLATE_KEY,
+    queryFn: () => apiGet<CourseTemplateStatus>('/config/course-template'),
+  })
 }
 
 export function useUploadCourseTemplate() {
@@ -70,5 +78,28 @@ export function useRestoreCourseTemplate() {
   return useMutation({
     mutationFn: () => apiDelete<CourseTemplateStatus>('/config/course-template'),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: TEMPLATE_KEY }),
+  })
+}
+
+export interface Institution {
+  university_name: string
+  school_name: string
+}
+
+const INSTITUTION_KEY = ['config', 'institution']
+
+export function useInstitution() {
+  return useQuery({
+    queryKey: INSTITUTION_KEY,
+    queryFn: () => apiGet<Institution>('/config/institution'),
+  })
+}
+
+export function useSaveInstitution() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (body: Institution) => apiPut<Institution>('/config/institution', body),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: INSTITUTION_KEY }),
+    meta: { inlineError: true },
   })
 }

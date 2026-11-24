@@ -54,6 +54,7 @@ type Querier interface {
 	ListPortfolioRows(ctx context.Context, arg ListPortfolioRowsParams) ([]ListPortfolioRowsRow, error)
 	ListScopeAccess(ctx context.Context, arg ListScopeAccessParams) ([]ListScopeAccessRow, error)
 	ListScopeOfferingsForUpdate(ctx context.Context, arg ListScopeOfferingsForUpdateParams) ([]ListScopeOfferingsForUpdateRow, error)
+	ListSettings(ctx context.Context, dollar_1 []string) ([]ListSettingsRow, error)
 	ListSubmissionIDsForOfferings(ctx context.Context, offeringIds []uuid.UUID) ([]uuid.UUID, error)
 	ListSubmissionIssues(ctx context.Context, submissionID uuid.UUID) ([]ListSubmissionIssuesRow, error)
 	ListSubmissionStatuses(ctx context.Context, ids []uuid.UUID) ([]ListSubmissionStatusesRow, error)
@@ -81,6 +82,7 @@ type Querier interface {
 	UpdateUserRole(ctx context.Context, arg UpdateUserRoleParams) (int64, error)
 	UpsertAccess(ctx context.Context, arg UpsertAccessParams) error
 	UpsertCourse(ctx context.Context, arg UpsertCourseParams) (uuid.UUID, error)
+	UpsertSetting(ctx context.Context, arg UpsertSettingParams) error
 	UpsertSuperAdmin(ctx context.Context, email string) (bool, error)
 }
 

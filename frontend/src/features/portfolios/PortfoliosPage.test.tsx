@@ -83,7 +83,7 @@ describe('PortfoliosPage', () => {
 
     const none = tableRow('2301170')
     expect(within(none).getByText('No Files')).toBeInTheDocument()
-    expect(within(none).getByRole('button', { name: 'Upload Files' })).toBeInTheDocument()
+    expect(within(none).getByRole('button', { name: 'Upload course package' })).toBeInTheDocument()
     expect(within(none).queryByRole('button', { name: /Download/ })).not.toBeInTheDocument()
 
     const generated = tableRow('2301107')
@@ -94,7 +94,7 @@ describe('PortfoliosPage', () => {
     const failed = tableRow('2301263')
     expect(within(failed).getByText('Failed')).toBeInTheDocument()
     expect(within(failed).queryByRole('button', { name: /Download 2301263/ })).not.toBeInTheDocument()
-    expect(within(failed).getByRole('button', { name: 'Re-upload Files' })).toBeInTheDocument()
+    expect(within(failed).getByRole('button', { name: 'Re-upload course package' })).toBeInTheDocument()
   })
 
   it('opens the issues modal from a failed badge with errors listed before warnings', async () => {
@@ -108,12 +108,12 @@ describe('PortfoliosPage', () => {
     await screen.findByText('Computer Programming')
 
     await user.click(screen.getByTitle('Click to view processing errors'))
-    const dialog = await screen.findByRole('dialog', { name: 'Processing & Validation Errors' })
+    const dialog = await screen.findByRole('dialog', { name: 'Problems found in the course package' })
     await within(dialog).findByText('Missing syllabus')
 
     const titles = within(dialog).getAllByText(/Missing syllabus|Odd file name/).map((n) => n.textContent)
     expect(titles).toEqual(['Missing syllabus', 'Odd file name'])
-    expect(within(dialog).getByRole('button', { name: 'Re-upload Files' })).toBeInTheDocument()
+    expect(within(dialog).getByRole('button', { name: 'Re-upload course package' })).toBeInTheDocument()
 
     await user.click(within(dialog).getByRole('button', { name: 'Expand All' }))
     expect(within(dialog).getByText('Add syllabus.pdf')).toBeInTheDocument()
@@ -143,9 +143,9 @@ describe('PortfoliosPage', () => {
     renderApp(<PortfoliosPage />, '/portfolios')
 
     await screen.findByText('Computer Programming')
-    await userEvent.click(screen.getByRole('button', { name: /download template/i }))
+    await userEvent.click(screen.getByRole('button', { name: /download course template/i }))
 
-    await screen.findByText(/Downloaded the course portfolio template/)
+    await screen.findByText(/Downloaded the course template/)
     expect(calls.some((c) => c.key === 'GET /templates/instructor-package.zip')).toBe(true)
     expect(createObjectURL).toHaveBeenCalled()
   })
