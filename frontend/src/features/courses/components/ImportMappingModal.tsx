@@ -261,7 +261,7 @@ export function ImportMappingModal({ curriculum, year, onClose, onSwitchToSingle
             <div>
               <span className="text-gray-500">Importing into curriculum: </span>
               <span className="font-bold text-indigo-900 text-sm">
-                {curriculum.code} — {curriculum.name}
+                {curriculum.code} {curriculum.name}
               </span>
             </div>
             <div>
@@ -310,10 +310,10 @@ export function ImportMappingModal({ curriculum, year, onClose, onSwitchToSingle
             onFiles={choose}
             title={
               <>
-                <span className="text-indigo-600 font-semibold">Click to upload</span> or drag the course–instructor mapping XLSX (or CSV) here
+                <span className="text-indigo-600 font-semibold">Click to upload</span> or drag the course–instructor mapping XLSX here
               </>
             }
-            hint={`Columns: course id, course name, semester, user email, user role, upload permission, download permission (max ${limits.config.max_import_mb} MB)`}
+            hint={`Max ${limits.config.max_import_mb} MB`}
           />
         )}
 
@@ -332,7 +332,7 @@ export function ImportMappingModal({ curriculum, year, onClose, onSwitchToSingle
             disabled={template.isPending}
             className="text-xs font-medium text-indigo-600 hover:text-indigo-800 underline cursor-pointer disabled:opacity-50"
           >
-            Download filled-in example (6 rows)
+            Download filled-in example
           </button>
         </div>
 

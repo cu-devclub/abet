@@ -35,6 +35,6 @@ export default defineConfig({
     setupFiles: ['./src/test/setup.ts'],
     css: false,
     testTimeout: 60_000, // jsdom UI tests are slow on busy CI/dev machines (default 5 s flaked under load)
-    exclude: ['node_modules/**', 'e2e/**'],
+    exclude: ['node_modules/**', 'e2e/**', 'e2e-golden/**'],
   },
 })

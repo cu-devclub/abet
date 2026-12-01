@@ -16,3 +16,9 @@ frontend/test-results/
 frontend/playwright-report/
 frontend/e2e/.auth/
 frontend/e2e/.tmp/
+frontend/test-results-golden/
+frontend/playwright-report-golden/
+frontend/dist-golden/
+frontend/dist-gallery/
+frontend/test-results-golden-components/
+frontend/playwright-report-golden-components/

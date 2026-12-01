@@ -14,9 +14,11 @@ interface FileDropzoneProps {
   title: ReactNode
   hint?: ReactNode
   inputLabel: string
+  /** Hide the "Choose file" button: only folders (button or drop) are accepted. */
+  folderOnly?: boolean
 }
 
-export function FileDropzone({ onFiles, onDrop, onFolder, accept, disabled, title, hint, inputLabel }: FileDropzoneProps) {
+export function FileDropzone({ onFiles, onDrop, onFolder, accept, disabled, title, hint, inputLabel, folderOnly = false }: FileDropzoneProps) {
   const [dragging, setDragging] = useState(false)
   const fileInput = useRef<HTMLInputElement>(null)
   const folderInput = useRef<HTMLInputElement | null>(null)
@@ -54,6 +56,7 @@ export function FileDropzone({ onFiles, onDrop, onFolder, accept, disabled, titl
       {hint && <p className="text-xs text-gray-500 mt-1">{hint}</p>}
 
       <div className="mt-3 flex items-center justify-center gap-2">
+        {!folderOnly && (
         <button
           type="button"
           disabled={disabled}
@@ -62,6 +65,7 @@ export function FileDropzone({ onFiles, onDrop, onFolder, accept, disabled, titl
         >
           Choose file
         </button>
+        )}
         {onFolder && (
           <button
             type="button"
@@ -74,6 +78,7 @@ export function FileDropzone({ onFiles, onDrop, onFolder, accept, disabled, titl
         )}
       </div>
 
+      {!folderOnly && (
       <input
         ref={fileInput}
         type="file"
@@ -85,6 +90,7 @@ export function FileDropzone({ onFiles, onDrop, onFolder, accept, disabled, titl
           e.target.value = ''
         }}
       />
+      )}
       {onFolder && (
         <input
           ref={setFolderInput}

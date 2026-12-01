@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { makeMe, mockApi, ref, renderApp } from '../../test/utils'
 import { PortfoliosPage } from './PortfoliosPage'
@@ -99,12 +99,14 @@ describe('PortfoliosPage', () => {
 
   it('opens the issues modal from a failed badge with errors listed before warnings', async () => {
     const user = userEvent.setup()
-    setup([
+    const { calls } = setup([
       row({
         latest_submission: { ...baseSubmission, id: 's1', status: 'invalid', error_count: 1, warning_count: 1 },
       }),
     ])
     renderApp(<PortfoliosPage />, '/portfolios')
+    // the only department/curriculum is auto-selected first; wait so the refetch does not close the dialog
+    await waitFor(() => expect(calls.some((c) => c.key === 'GET /portfolios' && c.url.searchParams.has('department_id'))).toBe(true))
     await screen.findByText('Computer Programming')
 
     await user.click(screen.getByTitle('Click to view processing errors'))
@@ -143,9 +145,9 @@ describe('PortfoliosPage', () => {
     renderApp(<PortfoliosPage />, '/portfolios')
 
     await screen.findByText('Computer Programming')
-    await userEvent.click(screen.getByRole('button', { name: /download course template/i }))
+    await userEvent.click(screen.getByRole('button', { name: /download folder template/i }))
 
-    await screen.findByText(/Downloaded the course template/)
+    await screen.findByText(/Downloaded the folder template/)
     expect(calls.some((c) => c.key === 'GET /templates/instructor-package.zip')).toBe(true)
     expect(createObjectURL).toHaveBeenCalled()
   })

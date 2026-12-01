@@ -48,7 +48,7 @@ describe('ImportMappingModal file types', () => {
 describe('ImportMappingModal templates', () => {
   it.each([
     ['Download blank spreadsheet template', '/templates/course-instructor-mapping.xlsx'],
-    ['Download filled-in example (6 rows)', '/templates/course-instructor-mapping-example.xlsx'],
+    ['Download filled-in example', '/templates/course-instructor-mapping-example.xlsx'],
   ])('%s hits %s', async (label, path) => {
     const { api } = setup()
     await userEvent.setup().click(screen.getByRole('button', { name: label }))

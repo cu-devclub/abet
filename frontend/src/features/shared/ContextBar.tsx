@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useEffect, type ReactNode } from 'react'
 import { Building2, CalendarDays, GraduationCap } from 'lucide-react'
 import { SearchableSelect } from '../../components/ui/SearchableSelect'
 import type { Curriculum } from '../curricula/types'
@@ -6,8 +6,6 @@ import type { Department } from '../departments/types'
 import type { OrgFilters } from './useOrgFilters'
 
 interface ContextBarProps {
-  /** What the page lists, e.g. "courses" → "Showing courses for:". */
-  noun: string
   filters: OrgFilters
   departments: Department[]
   curricula: Curriculum[]
@@ -24,18 +22,26 @@ function Caption({ id, children }: { id: string; children: ReactNode }) {
 }
 
 /** The page's main scope: department, curriculum and academic year, framed apart from the table filters. */
-export function ContextBar({ noun, filters, departments, curricula, hint }: ContextBarProps) {
+export function ContextBar({ filters, departments, curricula, hint }: ContextBarProps) {
   const { departmentId, curriculumId, year } = filters
   const department = departments.find((d) => d.id === departmentId)
   const curriculum = curricula.find((c) => c.id === curriculumId)
   const visibleCurricula = departmentId ? curricula.filter((c) => c.department.id === departmentId) : curricula
+
+  const onlyDepartment = departments.length === 1 ? departments[0].id : ''
+  const onlyCurriculum = visibleCurricula.length === 1 ? visibleCurricula[0].id : ''
+
+  // A single choice is pre-selected and "All" is hidden (user request 2026-11-24).
+  useEffect(() => {
+    if (onlyDepartment && !departmentId) filters.setDepartment(onlyDepartment, true)
+    if (onlyCurriculum && !curriculumId) filters.setCurriculum(onlyCurriculum)
+  }, [onlyDepartment, onlyCurriculum, departmentId, curriculumId, filters])
 
   const changeDepartment = (id: string) => filters.setDepartment(id, !id || curriculum?.department.id === id)
 
   return (
     <section aria-label="Department, curriculum and academic year" className="rounded-xl border border-indigo-200 bg-indigo-50/60 p-4 space-y-3">
       <p className="text-sm text-gray-600">
-        Showing {noun} for:{' '}
         <strong className="text-base text-indigo-900">
           {department?.name ?? 'All departments'} · {curriculum?.name ?? 'All curricula'} · {year ?? '…'}
         </strong>
@@ -50,6 +56,7 @@ export function ContextBar({ noun, filters, departments, curricula, hint }: Cont
             onChange={changeDepartment}
             options={departments.map((d) => ({ value: d.id, label: d.name, subtext: d.code }))}
             allLabel="All departments"
+            required={Boolean(onlyDepartment)}
             icon={Building2}
           />
         </div>
@@ -62,6 +69,7 @@ export function ContextBar({ noun, filters, departments, curricula, hint }: Cont
             onChange={filters.setCurriculum}
             options={visibleCurricula.map((c) => ({ value: c.id, label: c.name, subtext: c.code }))}
             allLabel="All curricula"
+            required={Boolean(onlyCurriculum)}
             icon={GraduationCap}
           />
         </div>

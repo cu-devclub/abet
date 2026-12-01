@@ -122,7 +122,7 @@ export function PortfoliosPage() {
       <div className="space-y-4">
         <PageHeader
           title="Course Portfolios"
-          subtitle="Upload each course's package, follow its processing, and download the finished portfolio PDF."
+          subtitle="Upload the course folder to generate the course portfolio PDF."
           actions={
             <>
               {visibleSelected.length > 0 && (
@@ -135,16 +135,16 @@ export function PortfoliosPage() {
                 title="A zip with the folder structure and metadata.xlsx to fill in before you upload a course package"
                 onClick={() =>
                   template.mutate('instructor-package.zip', {
-                    onSuccess: () => toast.success('Downloaded the course template (course-template.zip).'),
+                    onSuccess: () => toast.success('Downloaded the folder template (course-template.zip).'),
                   })
                 }
               >
-                Download course template
+                Download folder template
               </Button>
             </>
           }
         />
-        <ContextBar noun="course portfolios" filters={filters} departments={org.departments} curricula={org.curricula} />
+        <ContextBar filters={filters} departments={org.departments} curricula={org.curricula} />
       </div>
 
       <FilterToolbar
@@ -174,7 +174,6 @@ export function PortfoliosPage() {
           <PortfolioTable
             rows={rows}
             year={year}
-            hasContext={Boolean(departmentId || curriculumId)}
             sort={sort}
             selected={visibleSelected}
             semesters={filters.semesters}

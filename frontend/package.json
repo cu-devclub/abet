@@ -9,6 +9,10 @@
     "lint": "oxlint",
     "test": "vitest run",
     "e2e": "playwright test",
+    "golden": "playwright test -c e2e-golden/playwright.config.ts && playwright test -c e2e-golden/playwright.components.config.ts",
+    "golden:pages": "playwright test -c e2e-golden/playwright.config.ts",
+    "golden:components": "playwright test -c e2e-golden/playwright.components.config.ts",
+    "golden:update": "playwright test -c e2e-golden/playwright.config.ts --update-snapshots=all && playwright test -c e2e-golden/playwright.components.config.ts --update-snapshots=all",
     "preview": "vite preview"
   },
   "dependencies": {

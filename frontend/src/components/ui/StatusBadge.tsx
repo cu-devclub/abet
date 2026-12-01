@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { AlertCircle } from 'lucide-react'
+import { AlertCircle, Loader2 } from 'lucide-react'
 import type { SubmissionStatus } from '../../features/portfolios/types'
 import { statusLabel } from '../../features/portfolios/rowStatus'
 import { elapsedText } from '../../lib/format'
@@ -39,5 +39,11 @@ export function StatusBadge({ status, errorCount = 0, onFailedClick, createdAt }
   }
   if (status === 'generated') return <Badge variant="generated">{statusLabel(status)}</Badge>
   const elapsed = createdAt ? elapsedText(createdAt) : ''
-  return <Badge variant="processing">{elapsed ? `${statusLabel(status)} · ${elapsed}` : statusLabel(status)}</Badge>
+  return (
+    <Badge variant="processing">
+      {/* spinner so a long queue/build does not look frozen */}
+      <Loader2 size={12} aria-hidden="true" className="mr-1 inline animate-spin shrink-0" />
+      <span>{elapsed ? `${statusLabel(status)} · ${elapsed}` : statusLabel(status)}</span>
+    </Badge>
+  )
 }

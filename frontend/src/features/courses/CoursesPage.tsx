@@ -93,7 +93,6 @@ export function CoursesPage() {
           }
         />
         <ContextBar
-          noun="courses"
           filters={filters}
           departments={org.departments}
           curricula={org.curricula}

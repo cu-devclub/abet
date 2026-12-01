@@ -168,7 +168,7 @@ export function OfferingTable({
             <td colSpan={COLUMNS}>
               <EmptyState>
                 {hasContext
-                  ? `No courses match this department, curriculum and filters for ${year}. Try another year or clear the filters, or use "Add courses".`
+                  ? 'No matching course found'
                   : `No courses for ${year} yet. Choose a department and curriculum above, then use "Add courses".`}
               </EmptyState>
             </td>

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { FileArchive, Trash2 } from 'lucide-react'
+import { Folder, Trash2 } from 'lucide-react'
 import { Alert } from '../../../components/ui/Alert'
 import { Button } from '../../../components/ui/Button'
 import { FileDropzone } from '../../../components/ui/FileDropzone'
@@ -56,8 +56,8 @@ export function UploadPortfolioModal({ row, onClose, onUploaded }: UploadPortfol
   }
 
   function handleFiles(files: File[]) {
-    if (files.length === 1) accept(files[0])
-    else if (files.length > 1) setError('Please drop a single folder or one .zip file.')
+    // Folder upload only (UI rule); the folder is zipped here and the backend still receives a .zip.
+    if (files.length > 0) setError('Please upload the course folder, not a file.')
   }
 
   const submit = async () => {
@@ -96,23 +96,23 @@ export function UploadPortfolioModal({ row, onClose, onUploaded }: UploadPortfol
             <div className="min-w-0 flex-1">
               <span className="text-gray-500">Course: </span>
               <span className="font-bold text-indigo-900 text-sm">
-                {row.course_code}: {row.course_name}
+                {row.course_code} {row.course_name}
               </span>
             </div>
             <div className="shrink-0 text-right whitespace-nowrap">
               <span className="text-gray-500">Year: </span>
               <span className="font-bold text-indigo-900 text-sm">
-                {row.academic_year} · {semesterText(row.semester)}
+                {row.academic_year} {semesterText(row.semester)}
               </span>
             </div>
           </div>
           <div>
-            <span className="text-gray-500">Department: </span>
-            <span className="font-semibold text-gray-800">{row.department.name}</span>
-          </div>
-          <div>
             <span className="text-gray-500">Curriculum: </span>
             <span className="font-semibold text-gray-800">{row.curriculum.name}</span>
+          </div>
+          <div>
+            <span className="text-gray-500">Department: </span>
+            <span className="font-semibold text-gray-800">{row.department.name}</span>
           </div>
         </div>
 
@@ -124,14 +124,14 @@ export function UploadPortfolioModal({ row, onClose, onUploaded }: UploadPortfol
 
         <div>
           <div className="flex items-center justify-between mb-2">
-            <span className="block text-sm font-medium text-gray-700">Course package (folder or .zip)</span>
+            <span className="block text-sm font-medium text-gray-700">Course package (folder)</span>
             <button
               type="button"
               onClick={() => template.mutate('instructor-package.zip')}
               disabled={template.isPending}
               className="text-xs font-medium text-indigo-600 hover:text-indigo-800 underline cursor-pointer disabled:opacity-50"
             >
-              Download course template
+              Download folder template
             </button>
           </div>
 
@@ -139,10 +139,10 @@ export function UploadPortfolioModal({ row, onClose, onUploaded }: UploadPortfol
             <div className="flex items-center justify-between p-3 bg-indigo-50/50 border border-indigo-200 rounded-xl">
               <div className="flex items-center gap-3 min-w-0">
                 <div className="p-2 bg-indigo-100 text-indigo-700 rounded-lg shrink-0">
-                  <FileArchive size={20} />
+                  <Folder size={20} />
                 </div>
                 <div className="min-w-0">
-                  <p className="text-sm font-semibold text-gray-900 truncate">{file.name}</p>
+                  <p className="text-sm font-semibold text-gray-900 truncate">{file.name.replace(/\.zip$/i, '')}</p>
                   <p className="text-xs text-gray-500">{formatBytes(file.size)} · Ready to upload</p>
                 </div>
               </div>
@@ -158,7 +158,7 @@ export function UploadPortfolioModal({ row, onClose, onUploaded }: UploadPortfol
             </div>
           ) : (
             <FileDropzone
-              accept=".zip,application/zip,application/x-zip-compressed"
+              folderOnly
               disabled={busy}
               inputLabel="Portfolio .zip"
               onDrop={handleDrop}
@@ -169,7 +169,7 @@ export function UploadPortfolioModal({ row, onClose, onUploaded }: UploadPortfol
                   <span className="text-indigo-600 font-medium">Drag and drop</span> your folder here
                 </>
               }
-              hint={`Or choose a folder / a .zip file (max ${limits.config.max_upload_mb} MB). The package is checked, then turned into the course portfolio PDF.`}
+              hint={`Or choose the folder (max ${limits.config.max_upload_mb} MB).`}
             />
           )}
         </div>
