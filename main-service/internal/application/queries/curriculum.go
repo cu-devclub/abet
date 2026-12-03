@@ -2,6 +2,7 @@ package queries
 
 import (
 	"context"
+	"slices"
 
 	"github.com/google/uuid"
 
@@ -26,7 +27,7 @@ func (h *ListCurriculaHandler) Execute(ctx context.Context, actor *domain.Actor,
 	if seesAllOrganisation(actor) {
 		return h.repo.List(ctx, departmentID)
 	}
-	if actor.CurriculumID == nil && actor.DepartmentID == nil {
+	if len(actor.CurriculumIDs) == 0 && actor.DepartmentID == nil {
 		return []domain.Curriculum{}, nil
 	}
 	// Own department only; the optional department filter can only narrow that further.
@@ -40,7 +41,7 @@ func (h *ListCurriculaHandler) Execute(ctx context.Context, actor *domain.Actor,
 	}
 	out := []domain.Curriculum{}
 	for _, c := range all {
-		if actor.CurriculumID != nil && c.ID != *actor.CurriculumID {
+		if len(actor.CurriculumIDs) > 0 && !slices.Contains(actor.CurriculumIDs, c.ID) {
 			continue
 		}
 		if departmentID != nil && c.DepartmentID != *departmentID {

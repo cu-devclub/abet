@@ -38,8 +38,8 @@ function setup() {
   return mockApi({
     'GET /me': makeMe('super_admin'),
     'GET /offerings/years': { items: [2026], current: 2026 },
-    'GET /departments': { items: [] },
-    'GET /curricula': { items: [] },
+    'GET /departments': { items: [ref('d1', 'MATH-CS', 'Math and CS')] },
+    'GET /curricula': { items: [{ ...ref('cur1', 'CS', 'Computer Science'), department: ref('d1', 'MATH-CS', 'Math and CS') }] },
     'GET /offerings': { items: [offering({}), offering({ id: 'o2', course_code: '2301107', course_name: 'Calculus I', semester: 1, instructor_count: 0, has_submissions: false })] },
     'GET /offerings/o1/access': {
       items: [
@@ -59,22 +59,24 @@ function setup() {
   })
 }
 
+const ROUTE = '/courses?dept=d1&cur=cur1'
+
 describe('CoursesPage', () => {
   it('labels Summer semesters, flags unassigned courses and requires year', async () => {
     const { calls } = setup()
-    renderApp(<CoursesPage />, '/courses')
+    renderApp(<CoursesPage />, ROUTE)
     await screen.findByText('Computer Programming')
     expect(calls.find((c) => c.key === 'GET /offerings')?.url.searchParams.get('academic_year')).toBe('2026')
     expect(within(screen.getByText('2301170').closest('tr') as HTMLElement).getByText('Summer')).toBeInTheDocument()
     const unassigned = screen.getByText('2301107').closest('tr') as HTMLElement
-    expect(within(unassigned).getByText('No users assigned')).toBeInTheDocument()
+    expect(within(unassigned).getByText('No instructors assigned')).toBeInTheDocument()
     expect(within(unassigned).getByText('Sem 1')).toBeInTheDocument()
   })
 
   it('expands an offering to show access, with default entries read-only', async () => {
     const user = userEvent.setup()
     setup()
-    renderApp(<CoursesPage />, '/courses')
+    renderApp(<CoursesPage />, ROUTE)
     await screen.findByText('Computer Programming')
 
     await user.click(screen.getByRole('button', { name: /Expand assigned users of 2301170/ }))
@@ -93,7 +95,7 @@ describe('CoursesPage', () => {
   it('warns before deleting a course that has uploads', async () => {
     const user = userEvent.setup()
     setup()
-    renderApp(<CoursesPage />, '/courses')
+    renderApp(<CoursesPage />, ROUTE)
     await screen.findByText('Computer Programming')
 
     await user.click(screen.getByRole('checkbox', { name: 'Select 2301170' }))
@@ -103,17 +105,10 @@ describe('CoursesPage', () => {
     expect(within(dialog).getByText('2301170 - Computer Programming')).toBeInTheDocument()
   })
 
-  it('disables CSV import until a curriculum is selected', async () => {
-    const user = userEvent.setup()
+  it('hides courses until a curriculum is selected', async () => {
     setup()
     renderApp(<CoursesPage />, '/courses')
-    await screen.findByText('Computer Programming')
-
-    await user.click(screen.getByRole('button', { name: 'Add courses' }))
-    await user.click(await screen.findByRole('tab', { name: 'Import from spreadsheet' }))
-    const dialog = await screen.findByRole('dialog')
-    expect(within(dialog).getByText(/Select a curriculum first/)).toBeInTheDocument()
-    expect(within(dialog).getByRole('button', { name: 'Choose file' })).toBeDisabled()
-    expect(within(dialog).getByRole('button', { name: 'Import courses and permissions' })).toBeDisabled()
+    expect(await screen.findByText(/Select a department and curriculum above/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Add/Import courses' })).not.toBeInTheDocument()
   })
 })

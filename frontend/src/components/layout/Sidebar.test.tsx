@@ -19,12 +19,12 @@ describe('Sidebar', () => {
 
   it('adds management pages for admins but not departments/curriculums', () => {
     renderApp(<Sidebar me={makeMe('admin')} />)
-    expect(navLabels()).toEqual(['Course Portfolios', 'Courses', 'Cover Page', 'Users'])
+    expect(navLabels()).toEqual(['Course Portfolios', 'Course Management', 'Cover Page', 'Users Management'])
   })
 
   it('shows everything to super admins', () => {
     renderApp(<Sidebar me={makeMe('super_admin')} />)
-    expect(navLabels()).toEqual(['Course Portfolios', 'Courses', 'Cover Page', 'Users', 'Departments', 'Curriculums', 'System Config'])
+    expect(navLabels()).toEqual(['Course Portfolios', 'Course Management', 'Cover Page', 'Users Management', 'Departments', 'Curriculums', 'System Config'])
   })
 
   it('persists the collapsed state', async () => {

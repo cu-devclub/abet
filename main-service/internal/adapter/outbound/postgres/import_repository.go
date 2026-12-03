@@ -115,9 +115,11 @@ func executeImportPlan(ctx context.Context, q *sqlc.Queries, p port.ApplyImportP
 			err := q.CreateUser(ctx, sqlc.CreateUserParams{
 				ID: id, Email: u.Email, Role: string(u.Role),
 				DepartmentID: uuid.NullUUID{UUID: p.Curriculum.DepartmentID, Valid: true},
-				CurriculumID: uuid.NullUUID{UUID: p.Curriculum.ID, Valid: true},
 				CreatedAt:    now, UpdatedAt: now,
 			})
+			if err == nil {
+				err = q.InsertUserCurriculum(ctx, sqlc.InsertUserCurriculumParams{UserID: id, CurriculumID: p.Curriculum.ID})
+			}
 			if err != nil {
 				return mapErr("create user", err)
 			}

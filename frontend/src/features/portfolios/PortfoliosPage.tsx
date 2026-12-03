@@ -3,13 +3,13 @@ import { FolderDown } from 'lucide-react'
 import { PageHeader } from '../../components/layout/PageHeader'
 import { Alert } from '../../components/ui/Alert'
 import { Button } from '../../components/ui/Button'
-import { Count, FilterToolbar } from '../../components/ui/FilterToolbar'
+import { EmptyState } from '../../components/ui/EmptyState'
+import { FilterToolbar } from '../../components/ui/FilterToolbar'
 import { PageSpinner } from '../../components/ui/Spinner'
 import { useToast } from '../../components/ui/useToast'
 import { plural, semesterText } from '../../lib/format'
 import { sortRows, useSort } from '../../lib/useSort'
-import { ContextBar } from '../shared/ContextBar'
-import { orgPills } from '../shared/orgPills'
+import { ContextBar, SelectionLine } from '../shared/ContextBar'
 import { useOrgFilters } from '../shared/useOrgFilters'
 import { useOrgOptions } from '../shared/useOrgOptions'
 import { useBulkDownload, useDownloadPortfolio, useDownloadTemplate, usePortfolios } from './api'
@@ -36,10 +36,7 @@ function sortValue(row: PortfolioRow, field: PortfolioSortField): string | numbe
 }
 
 function matchesSearch(row: PortfolioRow, query: string): boolean {
-  const status = statusLabel(row.latest_submission?.status ?? null)
-  return [row.course_code, row.course_name, row.department.name, row.curriculum.name, status].some((v) =>
-    v.toLowerCase().includes(query),
-  )
+  return [row.course_code, row.course_name].some((v) => v.toLowerCase().includes(query))
 }
 
 type IssuesTarget = { row: PortfolioRow; submissionId: string }
@@ -122,69 +119,71 @@ export function PortfoliosPage() {
       <div className="space-y-4">
         <PageHeader
           title="Course Portfolios"
-          subtitle="Upload the course folder to generate the course portfolio PDF."
+          subtitle="Select a curriculum to manage your course portfolios."
           actions={
             <>
               {visibleSelected.length > 0 && (
                 <BulkDownloadBar count={visibleSelected.length} loading={bulk.isPending} onDownload={downloadSelected} />
               )}
-              <Button
-                variant="secondary"
-                icon={FolderDown}
-                loading={template.isPending}
-                title="A zip with the folder structure and metadata.xlsx to fill in before you upload a course package"
-                onClick={() =>
-                  template.mutate('instructor-package.zip', {
-                    onSuccess: () => toast.success('Downloaded the folder template (course-template.zip).'),
-                  })
-                }
-              >
-                Download folder template
-              </Button>
             </>
           }
         />
         <ContextBar filters={filters} departments={org.departments} curricula={org.curricula} />
       </div>
 
-      <FilterToolbar
-        search={filters.search}
-        onSearch={filters.setSearch}
-        placeholder="Search by course ID, name or status…"
-        summary={
-          <>
-            Showing <Count>{rows.length}</Count> {plural(rows.length, 'course')} in{' '}
-            <span className="font-semibold text-indigo-600">{year ?? '…'}</span>
-            {visibleSelected.length > 0 && (
-              <span className="ml-1.5 text-indigo-600 font-semibold bg-indigo-50 px-2 py-0.5 rounded-full border border-indigo-200">
-                {visibleSelected.length} selected
-              </span>
-            )}
-          </>
-        }
-        filters={orgPills(filters, org.departments, org.curricula)}
-        onClearAll={filters.clearAll}
-      />
-
-      {portfolios.error && <Alert>{portfolios.error.message}</Alert>}
-      {portfolios.isPending && params !== null ? (
-        <PageSpinner />
+      {!curriculumId ? (
+        <EmptyState>Select a department and curriculum above to see its course portfolios.</EmptyState>
       ) : (
-        year !== undefined && (
-          <PortfolioTable
-            rows={rows}
-            year={year}
-            sort={sort}
-            selected={visibleSelected}
-            semesters={filters.semesters}
-            onSemestersChange={filters.setSemesters}
-            onToggle={toggle}
-            onToggleAll={toggleAll}
-            onDownload={(row) => download.mutate(row)}
-            onOpenIssues={openIssues}
-            onUpload={setUploadRow}
+        <>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <SelectionLine filters={filters} departments={org.departments} curricula={org.curricula} />
+            <Button
+              variant="secondary"
+              icon={FolderDown}
+              loading={template.isPending}
+              title="A zip with the folder structure and metadata.xlsx to fill in before you upload a course package"
+              onClick={() =>
+                template.mutate('instructor-package.zip', {
+                  onSuccess: () => toast.success('Downloaded the folder template (course-template.zip).'),
+                })
+              }
+            >
+              Download folder template
+            </Button>
+          </div>
+
+          <p className="text-sm text-gray-500">Upload the course folder to generate the course portfolio PDF.</p>
+
+          <FilterToolbar
+            search={filters.search}
+            onSearch={filters.setSearch}
+            placeholder="Search by course ID or name…"
+            summary={null}
+            filters={[]}
+            onClearAll={filters.clearAll}
           />
-        )
+
+          {portfolios.error && <Alert>{portfolios.error.message}</Alert>}
+          {portfolios.isPending && params !== null ? (
+            <PageSpinner />
+          ) : (
+            year !== undefined && (
+              <PortfolioTable
+                rows={rows}
+                year={year}
+                sort={sort}
+                selected={visibleSelected}
+                semesters={filters.semesters}
+                onSemestersChange={filters.setSemesters}
+                onToggle={toggle}
+                onToggleAll={toggleAll}
+                onDownload={(row) => download.mutate(row)}
+                onOpenIssues={openIssues}
+                onUpload={setUploadRow}
+              />
+            )
+          )}
+        </>
       )}
 
       {uploadRow && <UploadPortfolioModal row={uploadRow} onClose={() => setUploadRow(null)} onUploaded={handleUploaded} />}

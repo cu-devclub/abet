@@ -42,12 +42,12 @@ func (r Role) Rank() int {
 
 // Actor is the authenticated caller, rebuilt from main_db on every request.
 type Actor struct {
-	UserID       uuid.UUID
-	Name         string
-	Email        string
-	Role         Role
-	DepartmentID *uuid.UUID
-	CurriculumID *uuid.UUID
+	UserID        uuid.UUID
+	Name          string
+	Email         string
+	Role          Role
+	DepartmentID  *uuid.UUID
+	CurriculumIDs []uuid.UUID
 
 	// ScopeDepartmentIDs are the departments an admin manages in full (admin_scopes.department_id).
 	ScopeDepartmentIDs []uuid.UUID
@@ -60,10 +60,10 @@ type Actor struct {
 
 // UserScopeInfo is the part of a user that scope checks depend on.
 type UserScopeInfo struct {
-	UserID       uuid.UUID
-	Role         Role
-	DepartmentID *uuid.UUID
-	CurriculumID *uuid.UUID
+	UserID        uuid.UUID
+	Role          Role
+	DepartmentID  *uuid.UUID
+	CurriculumIDs []uuid.UUID
 }
 
 func (a *Actor) isSuper() bool { return a.Role == RoleSuperAdmin }
@@ -98,13 +98,15 @@ func (a *Actor) InScope(t UserScopeInfo) bool {
 	if !a.isAdmin() {
 		return false
 	}
-	if t.CurriculumID != nil && slices.Contains(a.ScopeCurriculumIDs, *t.CurriculumID) {
-		return true
+	for _, id := range t.CurriculumIDs {
+		if slices.Contains(a.ScopeCurriculumIDs, id) {
+			return true
+		}
 	}
 	if t.DepartmentID != nil && slices.Contains(a.ScopeDepartmentIDs, *t.DepartmentID) {
 		return true
 	}
-	if t.CurriculumID == nil && t.DepartmentID != nil && slices.Contains(a.ScopeCurriculumDepartmentIDs, *t.DepartmentID) {
+	if len(t.CurriculumIDs) == 0 && t.DepartmentID != nil && slices.Contains(a.ScopeCurriculumDepartmentIDs, *t.DepartmentID) {
 		return true
 	}
 	return false

@@ -1,23 +1,27 @@
 import { useMemo, useState } from 'react'
-import { Info, Plus } from 'lucide-react'
+import { Plus } from 'lucide-react'
 import { PageHeader } from '../../components/layout/PageHeader'
 import { Alert } from '../../components/ui/Alert'
 import { Button } from '../../components/ui/Button'
+import { EmptyState } from '../../components/ui/EmptyState'
 import { Count, FilterToolbar, type ActiveFilter } from '../../components/ui/FilterToolbar'
 import { PageSpinner } from '../../components/ui/Spinner'
 import { displayName, roleLabel } from '../../lib/format'
 import { sortRows, useSort } from '../../lib/useSort'
 import { useMe } from '../auth/api'
 import type { Role, User } from '../auth/types'
+import { ContextBar } from '../shared/ContextBar'
+import { useOrgFilters } from '../shared/useOrgFilters'
 import { useOrgOptions } from '../shared/useOrgOptions'
 import { useUsers } from './api'
 import { UserFormModal } from './components/UserFormModal'
 import { UserTable, type UserSortField } from './components/UserTable'
+import { curriculaText } from './curriculaText'
 
 type Editing = { user: User | null } | null
 
 function matches(user: User, query: string): boolean {
-  const haystack = [user.name, user.email, user.department?.name, user.curriculum?.name, user.role]
+  const haystack = [user.name, user.email, user.department?.name, ...user.curricula.map((c) => c.name), user.role]
   return haystack.some((value) => value?.toLowerCase().includes(query))
 }
 
@@ -29,6 +33,8 @@ function sortValue(user: User, field: UserSortField): string {
       return user.email
     case 'department':
       return user.department?.name ?? ''
+    case 'curriculum':
+      return curriculaText(user)
     case 'role':
       return user.role
   }
@@ -38,6 +44,8 @@ export function UsersPage() {
   const me = useMe()
   const users = useUsers()
   const org = useOrgOptions()
+  const orgFilters = useOrgFilters()
+  const { departmentId } = orgFilters
   const sort = useSort<UserSortField>('name')
   const [search, setSearch] = useState('')
   const [roles, setRoles] = useState<Role[]>([])
@@ -45,9 +53,11 @@ export function UsersPage() {
 
   const query = search.trim().toLowerCase()
   const rows = useMemo(() => {
-    const filtered = (users.data ?? []).filter((u) => (roles.length === 0 || roles.includes(u.role)) && (!query || matches(u, query)))
+    const filtered = (users.data ?? []).filter(
+      (u) => u.department?.id === departmentId && (roles.length === 0 || roles.includes(u.role)) && (!query || matches(u, query)),
+    )
     return sortRows(filtered, (u) => sortValue(u, sort.field), sort.direction)
-  }, [users.data, roles, query, sort.field, sort.direction])
+  }, [users.data, departmentId, roles, query, sort.field, sort.direction])
 
   const viewerIsAdmin = me.data?.user.role === 'admin'
   const clearAll = () => {
@@ -57,9 +67,19 @@ export function UsersPage() {
 
   const filters: ActiveFilter[] = []
   if (roles.length > 0) {
-    filters.push({ key: 'roles', label: `Roles: ${roles.map((r) => roleLabel(r).toUpperCase()).join(', ')}`, onClear: () => setRoles([]) })
+    filters.push({
+      key: 'roles',
+      label: `Roles: ${roles.map((r) => roleLabel(r).toUpperCase()).join(', ')}`,
+      onClear: () => setRoles([]),
+    })
   }
-  if (search) filters.push({ key: 'q', label: `Search: "${search}"`, neutral: true, onClear: () => setSearch('') })
+  if (search)
+    filters.push({
+      key: 'q',
+      label: `Search: "${search}"`,
+      neutral: true,
+      onClear: () => setSearch(''),
+    })
 
   return (
     <div className="p-6 space-y-4">
@@ -72,48 +92,40 @@ export function UsersPage() {
           </Button>
         }
       />
+      <ContextBar departmentOnly filters={orgFilters} departments={org.departments} curricula={org.curricula} />
 
-      {viewerIsAdmin && (
-        <div className="p-3 bg-blue-50 border border-blue-200 rounded-xl flex items-center justify-between text-xs text-blue-900">
-          <div className="flex items-center gap-2.5">
-            <Info size={18} className="text-blue-600 shrink-0" />
-            <span>
-              <strong>Admin Permissions:</strong> You can create and edit users with roles below Admin (<strong>Instructor</strong> and{' '}
-              <strong>Staff</strong>). Super Admin and Admin accounts are view-only.
-            </span>
-          </div>
-          <span className="bg-blue-100 text-blue-800 font-semibold px-2.5 py-0.5 rounded-full text-[10px] shrink-0 border border-blue-200 uppercase tracking-wider">
-            Role Below Admin Only
-          </span>
-        </div>
-      )}
-
-      <FilterToolbar
-        search={search}
-        onSearch={setSearch}
-        placeholder="Search user by name, email, affiliation, or role..."
-        summary={
-          <>
-            Showing <Count>{rows.length}</Count> of <Count>{users.data?.length ?? 0}</Count> users
-          </>
-        }
-        filters={filters}
-        onClearAll={clearAll}
-      />
-
-      {users.error && <Alert>{users.error.message}</Alert>}
-      {users.isPending ? (
-        <PageSpinner />
+      {!departmentId ? (
+        <EmptyState>Select a department above to see its users.</EmptyState>
       ) : (
-        <UserTable
-          users={rows}
-          sort={sort}
-          roles={roles}
-          onRolesChange={setRoles}
-          viewerIsAdmin={viewerIsAdmin}
-          onEdit={(user) => setEditing({ user })}
-          onClearFilters={clearAll}
-        />
+        <>
+          <FilterToolbar
+            search={search}
+            onSearch={setSearch}
+            placeholder="Search user by name, email, affiliation, or role..."
+            summary={
+              <>
+                Showing <Count>{rows.length}</Count> of <Count>{users.data?.length ?? 0}</Count> users
+              </>
+            }
+            filters={filters}
+            onClearAll={clearAll}
+          />
+
+          {users.error && <Alert>{users.error.message}</Alert>}
+          {users.isPending ? (
+            <PageSpinner />
+          ) : (
+            <UserTable
+              users={rows}
+              sort={sort}
+              roles={roles}
+              onRolesChange={setRoles}
+              viewerIsAdmin={viewerIsAdmin}
+              onEdit={(user) => setEditing({ user })}
+              onClearFilters={clearAll}
+            />
+          )}
+        </>
       )}
 
       {editing && me.data && (

@@ -18,27 +18,34 @@ type orgResolver struct {
 	currs port.CurriculumRepository
 }
 
-// resolvePlacement checks that the ids exist and are consistent. A curriculum implies its department
-// (auto-filled when the department is nil, must match otherwise).
-func (o orgResolver) resolvePlacement(ctx context.Context, deptID, currID *uuid.UUID) (*uuid.UUID, *uuid.UUID, error) {
-	if currID != nil {
-		c, err := o.currs.GetByID(ctx, *currID)
+// resolvePlacement checks that the ids exist and are consistent. The curricula imply the department
+// (auto-filled when the department is nil); every curriculum must belong to the department. Duplicates are dropped.
+func (o orgResolver) resolvePlacement(ctx context.Context, deptID *uuid.UUID, currIDs []uuid.UUID) (*uuid.UUID, []domain.Ref, error) {
+	refs := []domain.Ref{}
+	seen := map[uuid.UUID]bool{}
+	for _, id := range currIDs {
+		if seen[id] {
+			continue
+		}
+		seen[id] = true
+		c, err := o.currs.GetByID(ctx, id)
 		if err != nil {
 			return nil, nil, invalidIfNotFound(err, "curriculum not found")
 		}
 		if deptID == nil {
-			id := c.DepartmentID
-			deptID = &id
+			d := c.DepartmentID
+			deptID = &d
 		} else if *deptID != c.DepartmentID {
-			return nil, nil, fmt.Errorf("%w: curriculum does not belong to the department", domain.ErrInvalidInput)
+			return nil, nil, fmt.Errorf("%w: every curriculum must belong to the user's department", domain.ErrInvalidInput)
 		}
+		refs = append(refs, domain.Ref{ID: c.ID, Code: c.Code, Name: c.Name})
 	}
 	if deptID != nil {
 		if _, err := o.depts.GetByID(ctx, *deptID); err != nil {
 			return nil, nil, invalidIfNotFound(err, "department not found")
 		}
 	}
-	return deptID, currID, nil
+	return deptID, refs, nil
 }
 
 // resolveScope turns scope ids into refs (deduplicated); unknown ids are a 400.
@@ -109,14 +116,14 @@ func (h *CreateUserHandler) Execute(ctx context.Context, actor *domain.Actor, in
 			return nil, domain.ErrForbidden
 		}
 	}
-	deptID, currID, err := h.org.resolvePlacement(ctx, in.DepartmentID, in.CurriculumID)
+	deptID, curricula, err := h.org.resolvePlacement(ctx, in.DepartmentID, in.CurriculumIDs)
 	if err != nil {
 		return nil, err
 	}
 
 	now := time.Now().UTC()
 	u := &domain.User{
-		ID: uuid.New(), Email: email, Role: in.Role, DepartmentID: deptID, CurriculumID: currID,
+		ID: uuid.New(), Email: email, Role: in.Role, DepartmentID: deptID, Curricula: curricula,
 		CreatedAt: now, UpdatedAt: now,
 	}
 	if in.Role == domain.RoleAdmin {
@@ -185,28 +192,31 @@ func (h *UpdateUserHandler) Execute(ctx context.Context, actor *domain.Actor, in
 		}
 	}
 
-	deptID, currID := target.DepartmentID, target.CurriculumID
+	deptID, currIDs := target.DepartmentID, make([]uuid.UUID, 0, len(target.Curricula))
+	for _, c := range target.Curricula {
+		currIDs = append(currIDs, c.ID)
+	}
 	if in.DepartmentID.Set {
 		deptID = in.DepartmentID.Value
-		// Moving to another department without naming a curriculum drops a curriculum of the old department.
-		if !in.CurriculumID.Set && currID != nil && (deptID == nil || target.DepartmentID == nil || *deptID != *target.DepartmentID) {
-			currID = nil
+		// Moving to another department without naming curricula drops the curricula of the old department.
+		if in.CurriculumIDs == nil && (deptID == nil || target.DepartmentID == nil || *deptID != *target.DepartmentID) {
+			currIDs = nil
 		}
 	}
-	if in.CurriculumID.Set {
-		currID = in.CurriculumID.Value
-		if currID != nil && !in.DepartmentID.Set {
-			deptID = nil // derived from the curriculum below
+	if in.CurriculumIDs != nil {
+		currIDs = *in.CurriculumIDs
+		if len(currIDs) > 0 && !in.DepartmentID.Set {
+			deptID = nil // derived from the curricula below
 		}
 	}
-	deptID, currID, err = h.org.resolvePlacement(ctx, deptID, currID)
+	deptID, curricula, err := h.org.resolvePlacement(ctx, deptID, currIDs)
 	if err != nil {
 		return nil, err
 	}
 
 	updated := &domain.User{
 		ID: target.ID, Email: target.Email, Name: target.Name, PictureURL: target.PictureURL, Role: newRole,
-		DepartmentID: deptID, CurriculumID: currID, UpdatedAt: time.Now().UTC(),
+		DepartmentID: deptID, Curricula: curricula, UpdatedAt: time.Now().UTC(),
 	}
 	if newRole == domain.RoleAdmin {
 		switch {

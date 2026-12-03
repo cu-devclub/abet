@@ -9,7 +9,7 @@ export interface UserCreateInput {
   email: string
   role: Role
   department_id: string | null
-  curriculum_id: string | null
+  curriculum_ids: string[]
   admin_scope: AdminScopeInput | null
 }
 

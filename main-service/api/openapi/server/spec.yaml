@@ -328,7 +328,7 @@ paths:
       tags: [users]
       summary: Update a user (e-mail is immutable)
       description: |
-        Fields are optional; `department_id` / `curriculum_id` distinguish absent from explicit null.
+        Fields are optional; `department_id` distinguishes absent from explicit null; `curriculum_ids` replaces the whole set (absent = unchanged).
         Changing the role away from admin clears admin_scopes. Nobody may change their own role.
       security: [{ userHeader: [] }]
       requestBody:
@@ -1137,7 +1137,7 @@ components:
           items: { type: string, format: uuid }
     User:
       type: object
-      required: [id, email, name, picture_url, role, department, curriculum, admin_scope, last_login_at, editable, created_at, updated_at]
+      required: [id, email, name, picture_url, role, department, curricula, admin_scope, last_login_at, editable, created_at, updated_at]
       properties:
         id: { type: string, format: uuid }
         email: { type: string }
@@ -1148,10 +1148,9 @@ components:
           nullable: true
           allOf:
             - $ref: "#/components/schemas/Ref"
-        curriculum:
-          nullable: true
-          allOf:
-            - $ref: "#/components/schemas/Ref"
+        curricula:
+          type: array
+          items: { $ref: "#/components/schemas/Ref" }
         admin_scope:
           nullable: true
           description: Non-null only for role=admin
@@ -1170,7 +1169,7 @@ components:
         email: { type: string }
         role: { $ref: "#/components/schemas/Role" }
         department_id: { type: string, format: uuid, nullable: true }
-        curriculum_id: { type: string, format: uuid, nullable: true }
+        curriculum_ids: { type: array, items: { type: string, format: uuid }, description: All must belong to the user's department }
         admin_scope:
           nullable: true
           allOf:
@@ -1180,21 +1179,21 @@ components:
       properties:
         role: { $ref: "#/components/schemas/Role" }
         department_id: { type: string, format: uuid, nullable: true }
-        curriculum_id: { type: string, format: uuid, nullable: true }
+        curriculum_ids: { type: array, items: { type: string, format: uuid }, description: Absent = unchanged; all must belong to the user's department }
         admin_scope:
           nullable: true
           allOf:
             - $ref: "#/components/schemas/AdminScopeRequest"
     ActAsUser:
       type: object
-      required: [id, email, name, role, department_id, curriculum_id]
+      required: [id, email, name, role, department_id, curriculum_ids]
       properties:
         id: { type: string, format: uuid }
         email: { type: string }
         name: { type: string }
         role: { type: string, enum: [super_admin, admin, instructor, staff] }
         department_id: { type: string, format: uuid, nullable: true }
-        curriculum_id: { type: string, format: uuid, nullable: true }
+        curriculum_ids: { type: array, items: { type: string, format: uuid } }
     MeResponse:
       type: object
       required: [user, capabilities, act_as]

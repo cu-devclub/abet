@@ -109,8 +109,12 @@ type User struct {
 	PictureUrl   string        `json:"picture_url"`
 	Role         string        `json:"role"`
 	DepartmentID uuid.NullUUID `json:"department_id"`
-	CurriculumID uuid.NullUUID `json:"curriculum_id"`
 	LastLoginAt  *time.Time    `json:"last_login_at"`
 	CreatedAt    time.Time     `json:"created_at"`
 	UpdatedAt    time.Time     `json:"updated_at"`
+}
+
+type UserCurricula struct {
+	UserID       uuid.UUID `json:"user_id"`
+	CurriculumID uuid.UUID `json:"curriculum_id"`
 }

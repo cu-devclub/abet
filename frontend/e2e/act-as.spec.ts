@@ -16,7 +16,7 @@ const shot = async (page: Page, name: string) => {
 const tag = `T11${Date.now().toString(36).toUpperCase()}`
 const mail = (kind: string) => `t11-${kind}-${tag.toLowerCase()}@chula.ac.th`
 const EMAILS = { admin: mail('admin'), instructor: mail('instr'), staff: mail('staff') }
-const ALL = ['Course Portfolios', 'Courses', 'Cover Page', 'Users', 'Departments', 'Curriculums']
+const ALL = ['Course Portfolios', 'Course Management', 'Cover Page', 'Users Management', 'Departments', 'Curriculums']
 
 /** `abet_session` cookie for a provisioned user, exactly like `make dev-session`. */
 function session(email: string): string {
@@ -68,7 +68,7 @@ test.beforeAll(async () => {
       created.push(u.id)
     }
     await mk('admin', { role: 'admin', admin_scope: { department_ids: [dept!.id], curriculum_ids: [] } })
-    await mk('instructor', { role: 'instructor', department_id: dept!.id, curriculum_id: curr!.id })
+    await mk('instructor', { role: 'instructor', department_id: dept!.id, curriculum_ids: [curr!.id] })
     await mk('staff', { role: 'staff', department_id: dept!.id })
   } catch (e) {
     await cleanup()
@@ -128,7 +128,7 @@ test('act as admin → instructor → staff directly, then Back to Super Admin',
   await actAs(page, 'Admin', EMAILS.admin)
   await expect(bannerOf(page)).toContainText('dev testing as')
   expect(await actAsCookie(ctx)).toBeTruthy()
-  expect(await menus(page)).toEqual(['Course Portfolios', 'Courses', 'Cover Page', 'Users'])
+  expect(await menus(page)).toEqual(['Course Portfolios', 'Course Management', 'Cover Page', 'Users Management'])
   const me = await json(await page.request.get(`${MAIN_API}/me`), 200)
   expect(me.user.email).toBe(EMAILS.admin)
   expect(me.act_as.available).toBe(true)
@@ -136,7 +136,7 @@ test('act as admin → instructor → staff directly, then Back to Super Admin',
   expect(me.user.admin_scope.departments.map((d: { id: string }) => d.id)).toEqual([dept!.id])
   await shot(page, '02-banner-as-admin')
 
-  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Users' }).click()
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Users Management' }).click()
   await expect(page.getByRole('row', { name: rx(EMAILS.instructor) })).toBeVisible()
   await expect(page.getByRole('row', { name: rx(EMAILS.staff) })).toBeVisible()
   const users = await json(await page.request.get(`${MAIN_API}/users`), 200)

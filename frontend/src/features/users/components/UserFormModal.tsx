@@ -78,21 +78,15 @@ export function UserFormModal({ user, me, departments, curricula, onClose }: Use
   const [email, setEmail] = useState(user?.email ?? '')
   const [role, setRole] = useState<Role>(user?.role ?? (viewerIsSuper ? 'staff' : 'instructor'))
   const [departmentId, setDepartmentId] = useState(user?.department?.id ?? (isNew ? (departments[0]?.id ?? '') : ''))
-  const [curriculumId, setCurriculumId] = useState(user?.curriculum?.id ?? '')
+  const [curriculumIds, setCurriculumIds] = useState<string[]>(user?.curricula.map((c) => c.id) ?? [])
   const [scopeDepartments, setScopeDepartments] = useState<string[]>(user?.admin_scope?.departments.map((d) => d.id) ?? [])
   const [scopeCurricula, setScopeCurricula] = useState<string[]>(user?.admin_scope?.curricula.map((c) => c.id) ?? [])
   const [error, setError] = useState('')
   const [confirmDelete, setConfirmDelete] = useState(false)
 
   const roleOptions = viewerIsSuper ? ALL_ROLES : ALL_ROLES.filter((r) => r.value === 'instructor' || r.value === 'staff')
-  const visibleCurricula = departmentId ? curricula.filter((c) => c.department.id === departmentId) : curricula
+  const visibleCurricula = curricula.filter((c) => c.department.id === departmentId)
   const showScope = viewerIsSuper && role === 'admin'
-
-  const changeCurriculum = (id: string) => {
-    setCurriculumId(id)
-    const picked = curricula.find((c) => c.id === id)
-    if (picked && !departmentId) setDepartmentId(picked.department.id)
-  }
 
   const save = async () => {
     if (isNew && !email.trim()) {
@@ -106,7 +100,7 @@ export function UserFormModal({ user, me, departments, curricula, onClose }: Use
     const common = {
       role,
       department_id: departmentId || null,
-      curriculum_id: curriculumId || null,
+      curriculum_ids: curriculumIds,
     }
     try {
       if (isNew) {
@@ -173,7 +167,9 @@ export function UserFormModal({ user, me, departments, curricula, onClose }: Use
               />
             </Field>
           </div>
-          {!isNew && <p className="text-xs text-gray-400 -mt-3">Both Name and Email are automatically synced with the Google account.</p>}
+          {!isNew && (
+            <p className="text-xs text-gray-400 -mt-3">Both Name and Email are automatically synced with the Google account.</p>
+          )}
 
           <div className="grid grid-cols-2 gap-4">
             <Field label="Department">
@@ -181,7 +177,10 @@ export function UserFormModal({ user, me, departments, curricula, onClose }: Use
                 value={departmentId}
                 onChange={(e) => {
                   setDepartmentId(e.target.value)
-                  setCurriculumId('')
+                  // Curricula not in the new department are dropped.
+                  setCurriculumIds((prev) =>
+                    prev.filter((id) => curricula.find((c) => c.id === id)?.department.id === e.target.value),
+                  )
                 }}
               >
                 <option value="">Select Department...</option>
@@ -192,17 +191,14 @@ export function UserFormModal({ user, me, departments, curricula, onClose }: Use
                 ))}
               </NativeSelect>
             </Field>
-            <Field label="Curriculum">
-              <NativeSelect value={curriculumId} onChange={(e) => changeCurriculum(e.target.value)}>
-                <option value="">Select Curriculum...</option>
-                {visibleCurricula.map((curr) => (
-                  <option key={curr.id} value={curr.id}>
-                    {curr.name}
-                  </option>
-                ))}
-              </NativeSelect>
-            </Field>
           </div>
+
+          <CheckList
+            legend="Curricula"
+            items={visibleCurricula.map((c) => ({ id: c.id, label: `${c.code} — ${c.name}` }))}
+            selected={curriculumIds}
+            onToggle={(id) => setCurriculumIds((prev) => toggled(prev, id))}
+          />
 
           <Field
             label="Role"
@@ -240,7 +236,9 @@ export function UserFormModal({ user, me, departments, curricula, onClose }: Use
                   onToggle={(id) => setScopeCurricula((prev) => toggled(prev, id))}
                 />
               </div>
-              <p className="text-xs text-gray-400">An admin manages every curriculum of a selected department plus any individually selected curriculum.</p>
+              <p className="text-xs text-gray-400">
+                An admin manages every curriculum of a selected department plus any individually selected curriculum.
+              </p>
             </div>
           )}
         </div>
@@ -253,7 +251,8 @@ export function UserFormModal({ user, me, departments, curricula, onClose }: Use
         onConfirm={() => void doDelete()}
       >
         <p className="text-sm text-gray-600">
-          Are you sure you want to delete <strong>{user ? displayName(user) : ''}</strong> ({user?.email})? This action cannot be undone.
+          Are you sure you want to delete <strong>{user ? displayName(user) : ''}</strong> ({user?.email})? This action cannot be
+          undone.
         </p>
       </ConfirmDialog>
     </>

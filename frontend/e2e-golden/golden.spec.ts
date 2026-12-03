@@ -87,16 +87,16 @@ test.describe('Course Portfolios', () => {
 test.describe('Add courses modal', () => {
   test('tab: Add one course', async ({ page }) => {
     const missed = await open(page, 'super', '/courses?dept=d1&cur=c1')
-    await page.getByRole('button', { name: 'Add courses' }).click()
-    await expect(page.getByRole('dialog', { name: 'Add courses' })).toBeVisible()
+    await page.getByRole('button', { name: 'Add/Import courses' }).click()
+    await expect(page.getByRole('dialog', { name: 'Add/Import courses' })).toBeVisible()
     await shot(page, 'modal-add-courses-single', missed)
   })
 
   test('tab: Import from spreadsheet', async ({ page }) => {
     const missed = await open(page, 'super', '/courses?dept=d1&cur=c1')
-    await page.getByRole('button', { name: 'Add courses' }).click()
-    await page.getByRole('tab', { name: 'Import from spreadsheet' }).click()
-    await expect(page.getByText('Importing into curriculum:')).toBeVisible()
+    await page.getByRole('button', { name: 'Add/Import courses' }).click()
+    await page.getByRole('tab', { name: 'Import from XLSX' }).click()
+    await expect(page.getByText('Download blank XLSX template')).toBeVisible()
     await shot(page, 'modal-import-from-spreadsheet', missed)
   })
 })

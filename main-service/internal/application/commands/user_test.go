@@ -69,12 +69,13 @@ var _ = Describe("user commands", func() {
 				Expect(u.Email).To(Equal("new@chula.ac.th"))
 				Expect(u.Role).To(Equal(domain.RoleInstructor))
 				Expect(*u.DepartmentID).To(Equal(deptA))
-				Expect(*u.CurriculumID).To(Equal(currA))
+				Expect(u.Curricula).To(HaveLen(1))
+				Expect(u.Curricula[0].ID).To(Equal(currA))
 				Expect(u.AdminScope).To(BeNil())
 				return nil
 			})
 			stored()
-			_, err := h.Execute(ctx, superActor, port.CreateUserInput{Email: " New@Chula.ac.th", Role: domain.RoleInstructor, CurriculumID: &currA})
+			_, err := h.Execute(ctx, superActor, port.CreateUserInput{Email: " New@Chula.ac.th", Role: domain.RoleInstructor, CurriculumIDs: []uuid.UUID{currA}})
 			Expect(err).NotTo(HaveOccurred())
 		})
 
@@ -164,13 +165,13 @@ var _ = Describe("user commands", func() {
 
 		It("rejects a curriculum that does not belong to the given department", func() {
 			expectCurr(currA, deptA)
-			_, err := h.Execute(ctx, superActor, port.CreateUserInput{Email: "x@chula.ac.th", Role: domain.RoleStaff, DepartmentID: &deptB, CurriculumID: &currA})
+			_, err := h.Execute(ctx, superActor, port.CreateUserInput{Email: "x@chula.ac.th", Role: domain.RoleStaff, DepartmentID: &deptB, CurriculumIDs: []uuid.UUID{currA}})
 			Expect(err).To(MatchError(domain.ErrInvalidInput))
 		})
 
 		It("rejects an unknown curriculum, department and scope entry", func() {
 			currs.EXPECT().GetByID(ctx, currA).Return(nil, domain.ErrNotFound)
-			_, err := h.Execute(ctx, superActor, port.CreateUserInput{Email: "x@chula.ac.th", Role: domain.RoleStaff, CurriculumID: &currA})
+			_, err := h.Execute(ctx, superActor, port.CreateUserInput{Email: "x@chula.ac.th", Role: domain.RoleStaff, CurriculumIDs: []uuid.UUID{currA}})
 			Expect(err).To(MatchError(domain.ErrInvalidInput))
 
 			depts.EXPECT().GetByID(ctx, deptA).Return(nil, domain.ErrNotFound)
@@ -264,23 +265,24 @@ var _ = Describe("user commands", func() {
 			expectDept(deptB)
 			users.EXPECT().Update(ctx, gomock.Any()).DoAndReturn(func(_ context.Context, u *domain.User) error {
 				Expect(*u.DepartmentID).To(Equal(deptB))
-				Expect(*u.CurriculumID).To(Equal(currB))
+				Expect(u.Curricula).To(HaveLen(1))
+				Expect(u.Curricula[0].ID).To(Equal(currB))
 				return nil
 			})
-			_, err := h.Execute(ctx, superActor, port.UpdateUserInput{ID: target.ID, CurriculumID: port.OptionalID{Set: true, Value: &currB}})
+			_, err := h.Execute(ctx, superActor, port.UpdateUserInput{ID: target.ID, CurriculumIDs: &[]uuid.UUID{currB}})
 			Expect(err).NotTo(HaveOccurred())
 		})
 
 		It("clears placement with explicit nulls", func() {
-			target.CurriculumID = &currA
+			target.Curricula = []domain.Ref{{ID: currA}}
 			loadTarget()
 			users.EXPECT().Update(ctx, gomock.Any()).DoAndReturn(func(_ context.Context, u *domain.User) error {
 				Expect(u.DepartmentID).To(BeNil())
-				Expect(u.CurriculumID).To(BeNil())
+				Expect(u.Curricula).To(BeEmpty())
 				return nil
 			})
 			_, err := h.Execute(ctx, superActor, port.UpdateUserInput{
-				ID: target.ID, DepartmentID: port.OptionalID{Set: true}, CurriculumID: port.OptionalID{Set: true},
+				ID: target.ID, DepartmentID: port.OptionalID{Set: true},
 			})
 			Expect(err).NotTo(HaveOccurred())
 		})
@@ -289,7 +291,7 @@ var _ = Describe("user commands", func() {
 			loadTarget()
 			expectCurr(currB, deptB)
 			_, err := h.Execute(ctx, superActor, port.UpdateUserInput{
-				ID: target.ID, DepartmentID: port.OptionalID{Set: true, Value: &deptA}, CurriculumID: port.OptionalID{Set: true, Value: &currB},
+				ID: target.ID, DepartmentID: port.OptionalID{Set: true, Value: &deptA}, CurriculumIDs: &[]uuid.UUID{currB},
 			})
 			Expect(err).To(MatchError(domain.ErrInvalidInput))
 		})
@@ -374,7 +376,7 @@ var _ = Describe("user commands", func() {
 		})
 
 		It("admin deletes an in-scope staff", func() {
-			t := &domain.User{ID: uuid.New(), Role: domain.RoleStaff, CurriculumID: &currA, DepartmentID: &deptA}
+			t := &domain.User{ID: uuid.New(), Role: domain.RoleStaff, Curricula: []domain.Ref{{ID: currA}}, DepartmentID: &deptA}
 			users.EXPECT().GetByID(ctx, t.ID).Return(t, nil)
 			users.EXPECT().Delete(ctx, t.ID).Return(nil)
 			Expect(h.Execute(ctx, admin, t.ID)).To(Succeed())

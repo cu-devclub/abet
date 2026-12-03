@@ -14,7 +14,7 @@ const users = [
   { id: 'i2', email: 'pranee@example.edu', name: 'Pranee Lecturer', role: 'instructor' },
   { id: 's1', email: 'anan@example.edu', name: 'Anan Staff', role: 'staff' },
   { id: 's2', email: 'wipa@example.edu', name: 'Wipa Staff', role: 'staff' },
-].map((u) => ({ ...u, picture_url: null, department: null, curriculum: null, admin_scope: null, last_login_at: null, editable: true, created_at: '2026-01-01T00:00:00Z', updated_at: '2026-01-01T00:00:00Z' }))
+].map((u) => ({ ...u, picture_url: null, department: null, curricula: [], admin_scope: null, last_login_at: null, editable: true, created_at: '2026-01-01T00:00:00Z', updated_at: '2026-01-01T00:00:00Z' }))
 
 const summary = { rows: 4, courses_create: 2, courses_update: 1, courses_keep: 1, courses_delete: 0, courses_kept_with_uploads: 0, access_add: 3, access_update: 1, access_remove: 0, users_create: 1, users_role_raised: 0 }
 const plan = {
@@ -38,7 +38,7 @@ async function mockGalleryExtras(page: Page, state: string) {
     const method = route.request().method()
     if (method === 'GET' && path === '/users') return route.fulfill(json({ items: users }))
     if (method === 'GET' && path === '/dev/act-as/users') {
-      return route.fulfill(json({ users: users.map((u) => ({ id: u.id, email: u.email, name: u.name, role: u.role, department_id: null, curriculum_id: null })) }))
+      return route.fulfill(json({ users: users.map((u) => ({ id: u.id, email: u.email, name: u.name, role: u.role, department_id: null, curriculum_ids: [] })) }))
     }
     if (method === 'GET' && path === '/offerings/none/access') return route.fulfill(json({ items: [] }))
     if (method === 'GET' && /^\/curricula\/[^/]+\/cover/.test(path)) return route.fulfill({ status: 200, contentType: 'text/html', body: '<body style="background:#e5e7eb"></body>' })

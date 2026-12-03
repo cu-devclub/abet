@@ -81,18 +81,7 @@ export function UploadCoverModal({ curricula, fixed, onClose }: UploadCoverModal
         {error && <Alert>{error}</Alert>}
 
         <div>
-          {fixed ? (
-            <>
-              <span className="block text-sm font-medium text-gray-700 mb-1">Target Curriculum</span>
-              <div className="w-full border border-gray-200 bg-gray-50 rounded-lg px-3.5 py-2.5 text-sm text-gray-900 font-medium flex items-center justify-between shadow-2xs">
-                <div className="flex items-center gap-2 min-w-0">
-                  <span className="font-mono bg-indigo-100 text-indigo-700 text-xs px-2.5 py-0.5 rounded font-bold uppercase shrink-0">{fixed.code}</span>
-                  <span className="truncate">{fixed.name}</span>
-                </div>
-                <span className="text-xs text-gray-500 bg-gray-200/70 px-2 py-0.5 rounded shrink-0 ml-2">{fixed.department.name}</span>
-              </div>
-            </>
-          ) : (
+          {!fixed && (
             <Field label="Target Curriculum">
               <NativeSelect value={targetId} onChange={(e) => setTargetId(e.target.value)}>
                 {curricula.map((curr) => (

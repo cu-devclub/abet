@@ -8,23 +8,24 @@ import { Button } from '../../../components/ui/Button'
 import { displayName } from '../../../lib/format'
 import type { SortState } from '../../../lib/useSort'
 import type { Role, User } from '../../auth/types'
+import { curriculaText } from '../curriculaText'
 
-export type UserSortField = 'name' | 'email' | 'department' | 'role'
+export type UserSortField = 'name' | 'email' | 'department' | 'curriculum' | 'role'
 
 const ROLE_OPTIONS: ColumnFilterOption<Role>[] = [
-  { value: 'super_admin', label: 'Super Admin', chip: { text: 'SUPER', className: 'bg-purple-100 text-purple-800 border-purple-200' } },
+  {
+    value: 'super_admin',
+    label: 'Super Admin',
+    chip: { text: 'SUPER', className: 'bg-purple-100 text-purple-800 border-purple-200' },
+  },
   { value: 'admin', label: 'Admin', chip: { text: 'ADMIN', className: 'bg-blue-100 text-blue-800 border-blue-200' } },
-  { value: 'instructor', label: 'Instructor', chip: { text: 'INSTRUCTOR', className: 'bg-teal-100 text-teal-800 border-teal-200' } },
+  {
+    value: 'instructor',
+    label: 'Instructor',
+    chip: { text: 'INSTRUCTOR', className: 'bg-teal-100 text-teal-800 border-teal-200' },
+  },
   { value: 'staff', label: 'Staff', chip: { text: 'STAFF', className: 'bg-gray-100 text-gray-800 border-gray-200' } },
 ]
-
-function affiliation(user: User): string {
-  if (user.role === 'admin' && user.admin_scope) {
-    const names = [...user.admin_scope.departments.map((d) => d.name), ...user.admin_scope.curricula.map((c) => c.name)]
-    if (names.length > 0) return names.join(', ')
-  }
-  return user.department?.name ?? '-'
-}
 
 interface UserTableProps {
   users: User[]
@@ -43,8 +44,17 @@ export function UserTable({ users, sort, roles, onRolesChange, viewerIsAdmin, on
         <tr>
           <SortableTh label="Name" field="name" sort={sort} />
           <SortableTh label="Email" field="email" sort={sort} />
-          <SortableTh label="Affiliation" field="department" sort={sort} />
-          <ColumnFilterTh label="Role" field="role" sort={sort} options={ROLE_OPTIONS} selected={roles} onChange={onRolesChange} popoverWidth="w-56" />
+          <SortableTh label="Department" field="department" sort={sort} />
+          <SortableTh label="Curriculum" field="curriculum" sort={sort} />
+          <ColumnFilterTh
+            label="Role"
+            field="role"
+            sort={sort}
+            options={ROLE_OPTIONS}
+            selected={roles}
+            onChange={onRolesChange}
+            popoverWidth="w-56"
+          />
           <Th align="right">Action</Th>
         </tr>
       </thead>
@@ -66,8 +76,13 @@ export function UserTable({ users, sort, roles, onRolesChange, viewerIsAdmin, on
             </td>
             <td className="px-5 py-4 whitespace-nowrap text-sm text-gray-500">{user.email}</td>
             <td className="px-5 py-4 whitespace-nowrap text-sm text-gray-500">
-              <div className="max-w-[220px] truncate" title={affiliation(user)}>
-                {affiliation(user)}
+              <div className="max-w-[220px] truncate" title={user.department?.name}>
+                {user.department?.name ?? '-'}
+              </div>
+            </td>
+            <td className="px-5 py-4 whitespace-nowrap text-sm text-gray-500">
+              <div className="max-w-[220px] truncate" title={curriculaText(user)}>
+                {curriculaText(user) || '-'}
               </div>
             </td>
             <td className="px-5 py-4 whitespace-nowrap text-sm">
@@ -91,7 +106,7 @@ export function UserTable({ users, sort, roles, onRolesChange, viewerIsAdmin, on
         ))}
         {users.length === 0 && (
           <tr>
-            <td colSpan={5}>
+            <td colSpan={6}>
               <EmptyState
                 action={
                   <Button variant="link" onClick={onClearFilters}>

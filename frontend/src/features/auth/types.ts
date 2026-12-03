@@ -18,7 +18,7 @@ export interface User {
   picture_url: string | null
   role: Role
   department: Ref | null
-  curriculum: Ref | null
+  curricula: Ref[]
   admin_scope: AdminScope | null
   last_login_at: string | null
   /** Caller may edit/delete this user. */
@@ -57,5 +57,5 @@ export interface ActAsUser {
   name: string
   role: Role
   department_id: string | null
-  curriculum_id: string | null
+  curriculum_ids: string[]
 }

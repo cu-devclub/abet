@@ -13,15 +13,22 @@ INSERT INTO curricula (code, name, department_id) VALUES
   ('MATH-B', 'B.Sc. Mathematics',       (SELECT id FROM departments WHERE code = 'MATH'))
 ON CONFLICT (code) DO NOTHING;
 
-INSERT INTO users (email, role, department_id, curriculum_id) VALUES
-  ('super1@chula.ac.th',      'super_admin', NULL, NULL),
-  ('admin1@chula.ac.th',      'admin',       (SELECT id FROM departments WHERE code='CS'),   NULL),
-  ('admin2@chula.ac.th',      'admin',       (SELECT id FROM departments WHERE code='MATH'), (SELECT id FROM curricula WHERE code='MATH-B')),
-  ('instructor1@chula.ac.th', 'instructor',  (SELECT id FROM departments WHERE code='CS'),   (SELECT id FROM curricula WHERE code='CS-B')),
-  ('instructor2@chula.ac.th', 'instructor',  (SELECT id FROM departments WHERE code='MATH'), (SELECT id FROM curricula WHERE code='MATH-B')),
-  ('staff1@chula.ac.th',      'staff',       (SELECT id FROM departments WHERE code='CS'),   (SELECT id FROM curricula WHERE code='CS-B')),
-  ('staff2@chula.ac.th',      'staff',       (SELECT id FROM departments WHERE code='MATH'), (SELECT id FROM curricula WHERE code='MATH-B'))
+INSERT INTO users (email, role, department_id) VALUES
+  ('super1@chula.ac.th',      'super_admin', NULL),
+  ('admin1@chula.ac.th',      'admin',       (SELECT id FROM departments WHERE code='CS')),
+  ('admin2@chula.ac.th',      'admin',       (SELECT id FROM departments WHERE code='MATH')),
+  ('instructor1@chula.ac.th', 'instructor',  (SELECT id FROM departments WHERE code='CS')),
+  ('instructor2@chula.ac.th', 'instructor',  (SELECT id FROM departments WHERE code='MATH')),
+  ('staff1@chula.ac.th',      'staff',       (SELECT id FROM departments WHERE code='CS')),
+  ('staff2@chula.ac.th',      'staff',       (SELECT id FROM departments WHERE code='MATH'))
 ON CONFLICT (email) DO NOTHING;
+
+INSERT INTO user_curricula (user_id, curriculum_id)
+  SELECT u.id, c.id FROM (VALUES
+    ('admin2@chula.ac.th','MATH-B'), ('instructor1@chula.ac.th','CS-B'), ('instructor2@chula.ac.th','MATH-B'),
+    ('staff1@chula.ac.th','CS-B'), ('staff2@chula.ac.th','MATH-B')) v(email, code)
+  JOIN users u ON u.email = v.email JOIN curricula c ON c.code = v.code
+ON CONFLICT DO NOTHING;
 
 -- admin1: whole CS department; admin2: only curriculum MATH-B
 INSERT INTO admin_scopes (user_id, department_id)

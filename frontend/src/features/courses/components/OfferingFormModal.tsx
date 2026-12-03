@@ -19,7 +19,7 @@ interface OfferingFormModalProps {
   offering: Offering | null
   departments: Department[]
   curricula: Curriculum[]
-  /** Years offered when editing; creating always uses `defaultYear`. */
+  /** Unused: year, department and curriculum are read-only in this form. */
   years: number[]
   defaults: { departmentId: string; curriculumId: string; year: number; semester: number | null }
   onClose: () => void
@@ -27,7 +27,7 @@ interface OfferingFormModalProps {
   onSwitchToImport: () => void
 }
 
-export function OfferingFormModal({ offering, departments, curricula, years, defaults, onClose, onDelete, onSwitchToImport }: OfferingFormModalProps) {
+export function OfferingFormModal({ offering, departments, curricula, defaults, onClose, onDelete, onSwitchToImport }: OfferingFormModalProps) {
   const isNew = offering === null
   const toast = useToast()
   const create = useCreateOffering()
@@ -36,7 +36,7 @@ export function OfferingFormModal({ offering, departments, curricula, years, def
   const initialCurriculum = curricula.find((c) => c.id === (offering?.curriculum.id ?? defaults.curriculumId))
   const [code, setCode] = useState(offering?.course_code ?? '')
   const [name, setName] = useState(offering?.course_name ?? '')
-  const [year, setYear] = useState(offering?.academic_year ?? defaults.year)
+  const [year] = useState(offering?.academic_year ?? defaults.year)
   const [semester, setSemester] = useState(offering?.semester ?? defaults.semester ?? 1)
   const [departmentId, setDepartmentId] = useState(
     offering?.department.id ?? (defaults.departmentId || initialCurriculum?.department.id || departments[0]?.id || ''),
@@ -45,7 +45,6 @@ export function OfferingFormModal({ offering, departments, curricula, years, def
   const [error, setError] = useState('')
 
   const visibleCurricula = departmentId ? curricula.filter((c) => c.department.id === departmentId) : curricula
-  const yearOptions = years.includes(year) ? years : [year, ...years]
 
   const save = async () => {
     if (!code.trim() || !name.trim()) {
@@ -53,7 +52,7 @@ export function OfferingFormModal({ offering, departments, curricula, years, def
       return
     }
     if (!curriculumId) {
-      setError('Please choose a curriculum.')
+      setError(isNew ? 'Select a curriculum first in the bar at the top of the Course Management page.' : 'Please choose a curriculum.')
       return
     }
     setError('')
@@ -72,7 +71,7 @@ export function OfferingFormModal({ offering, departments, curricula, years, def
     <Modal
       isOpen
       onClose={onClose}
-      title={isNew ? 'Add courses' : 'Edit course'}
+      title={isNew ? 'Add/Import courses' : 'Edit course'}
       footer={
         <div className="flex items-center justify-between w-full">
           {isNew ? <span /> : (
@@ -116,17 +115,7 @@ export function OfferingFormModal({ offering, departments, curricula, years, def
         </div>
         <div className="grid grid-cols-2 gap-4">
           <Field label="Academic Year">
-            {isNew ? (
-              <TextInput readOnly disabled value={year} />
-            ) : (
-              <NativeSelect value={year} onChange={(e) => setYear(Number(e.target.value))}>
-                {yearOptions.map((y) => (
-                  <option key={y} value={y}>
-                    {y}
-                  </option>
-                ))}
-              </NativeSelect>
-            )}
+            <TextInput readOnly disabled value={year} />
           </Field>
           <Field label="Semester">
             <NativeSelect value={semester} onChange={(e) => setSemester(Number(e.target.value))}>
@@ -138,9 +127,11 @@ export function OfferingFormModal({ offering, departments, curricula, years, def
             </NativeSelect>
           </Field>
         </div>
+        {/* A new course uses the year, department and curriculum chosen on the page; an existing course keeps its own. Both are read-only. */}
         <div className="grid grid-cols-2 gap-4">
           <Field label="Department">
             <NativeSelect
+              disabled
               value={departmentId}
               onChange={(e) => {
                 setDepartmentId(e.target.value)
@@ -156,7 +147,7 @@ export function OfferingFormModal({ offering, departments, curricula, years, def
             </NativeSelect>
           </Field>
           <Field label="Curriculum">
-            <NativeSelect value={curriculumId} onChange={(e) => setCurriculumId(e.target.value)}>
+            <NativeSelect disabled value={curriculumId} onChange={(e) => setCurriculumId(e.target.value)}>
               <option value="">Choose a curriculum…</option>
               {visibleCurricula.map((curr) => (
                 <option key={curr.id} value={curr.id}>

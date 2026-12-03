@@ -1,10 +1,10 @@
 import { expect, test } from '@playwright/test'
 import { statePath, type RoleKey } from './env.ts'
 
-const ALL = ['Course Portfolios', 'Courses', 'Cover Page', 'Users', 'Departments', 'Curriculums']
+const ALL = ['Course Portfolios', 'Course Management', 'Cover Page', 'Users Management', 'Departments', 'Curriculums']
 const EXPECTED: Record<string, { role: RoleKey; items: string[] }> = {
   'super admin': { role: 'super', items: ALL },
-  admin: { role: 'admin', items: ['Course Portfolios', 'Courses', 'Cover Page', 'Users'] },
+  admin: { role: 'admin', items: ['Course Portfolios', 'Course Management', 'Cover Page', 'Users Management'] },
   instructor: { role: 'instructor', items: ['Course Portfolios'] },
   staff: { role: 'staff', items: ['Course Portfolios'] },
 }

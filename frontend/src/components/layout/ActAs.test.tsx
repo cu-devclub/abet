@@ -13,7 +13,7 @@ const realUser = { id: 'real', email: 'root@chula.ac.th', name: 'Root', role: 's
 
 const withActAs = (me: Me, act_as: Me['act_as']): Me => ({ ...me, act_as })
 
-const adminUser = { id: 'a1', email: 'admin1@chula.ac.th', name: 'Admin One', role: 'admin', department_id: null, curriculum_id: null }
+const adminUser = { id: 'a1', email: 'admin1@chula.ac.th', name: 'Admin One', role: 'admin', department_id: null, curriculum_ids: [] }
 
 beforeEach(() => {
   localStorage.clear()

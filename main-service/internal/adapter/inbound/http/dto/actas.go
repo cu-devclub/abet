@@ -23,12 +23,12 @@ func (r ActAsRequest) Validate() error {
 
 // ActAsUserResponse is one switchable user.
 type ActAsUserResponse struct {
-	ID           uuid.UUID   `json:"id"`
-	Email        string      `json:"email"`
-	Name         string      `json:"name"`
-	Role         domain.Role `json:"role"`
-	DepartmentID *uuid.UUID  `json:"department_id"`
-	CurriculumID *uuid.UUID  `json:"curriculum_id"`
+	ID            uuid.UUID   `json:"id"`
+	Email         string      `json:"email"`
+	Name          string      `json:"name"`
+	Role          domain.Role `json:"role"`
+	DepartmentID  *uuid.UUID  `json:"department_id"`
+	CurriculumIDs []uuid.UUID `json:"curriculum_ids"`
 }
 
 type ActAsUsersResponse struct {
@@ -39,7 +39,7 @@ func ActAsUsersFromDomain(us []domain.User) ActAsUsersResponse {
 	out := make([]ActAsUserResponse, 0, len(us))
 	for _, u := range us {
 		out = append(out, ActAsUserResponse{
-			ID: u.ID, Email: u.Email, Name: u.Name, Role: u.Role, DepartmentID: u.DepartmentID, CurriculumID: u.CurriculumID,
+			ID: u.ID, Email: u.Email, Name: u.Name, Role: u.Role, DepartmentID: u.DepartmentID, CurriculumIDs: curriculumIDs(u.Curricula),
 		})
 	}
 	return ActAsUsersResponse{Users: out}

@@ -133,7 +133,7 @@ export function OfferingTable({
                       {unassigned ? (
                         <>
                           <AlertTriangle size={11} className="text-amber-700 shrink-0" />
-                          <span>No users assigned</span>
+                          <span>No instructors assigned</span>
                         </>
                       ) : (
                         <>
@@ -169,7 +169,7 @@ export function OfferingTable({
               <EmptyState>
                 {hasContext
                   ? 'No matching course found'
-                  : `No courses for ${year} yet. Choose a department and curriculum above, then use "Add courses".`}
+                  : `No courses for ${year} yet. Choose a department and curriculum above, then use "Add/Import courses".`}
               </EmptyState>
             </td>
           </tr>

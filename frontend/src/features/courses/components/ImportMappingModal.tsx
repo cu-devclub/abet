@@ -233,7 +233,7 @@ export function ImportMappingModal({ curriculum, year, onClose, onSwitchToSingle
     <Modal
       isOpen
       onClose={onClose}
-      title="Add courses"
+      title="Add/Import courses"
       maxWidth="max-w-4xl"
       footer={
         <>
@@ -256,26 +256,9 @@ export function ImportMappingModal({ curriculum, year, onClose, onSwitchToSingle
           }}
         />
 
-        {curriculum ? (
-          <div className="bg-indigo-50/70 border border-indigo-100 rounded-xl p-3.5 text-xs flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <span className="text-gray-500">Importing into curriculum: </span>
-              <span className="font-bold text-indigo-900 text-sm">
-                {curriculum.code} {curriculum.name}
-              </span>
-            </div>
-            <div>
-              <span className="text-gray-500">Academic year: </span>
-              <span className="font-bold text-indigo-900 text-sm">{year}</span>
-            </div>
-          </div>
-        ) : (
-          <Alert variant="warning">Select a curriculum first. Choose it in the bar at the top of the Courses page, then open this dialog again.</Alert>
+        {!curriculum && (
+          <Alert variant="warning">Select a curriculum first. Choose it in the bar at the top of the Course Management page, then open this dialog again.</Alert>
         )}
-
-        <Alert variant="info">
-          Use one spreadsheet to set up a whole curriculum and year at once: it lists each course and who can upload or download its portfolio. Courses missing from the file are removed unless they already have uploaded packages, and each listed course's permissions are replaced by what the file says.
-        </Alert>
 
         {error && <Alert>{error}</Alert>}
 
@@ -310,7 +293,7 @@ export function ImportMappingModal({ curriculum, year, onClose, onSwitchToSingle
             onFiles={choose}
             title={
               <>
-                <span className="text-indigo-600 font-semibold">Click to upload</span> or drag the course–instructor mapping XLSX here
+                <span className="text-indigo-600 font-semibold">Click to upload</span> or drag the XLSX here
               </>
             }
             hint={`Max ${limits.config.max_import_mb} MB`}
@@ -324,7 +307,7 @@ export function ImportMappingModal({ curriculum, year, onClose, onSwitchToSingle
             disabled={template.isPending}
             className="text-xs font-medium text-indigo-600 hover:text-indigo-800 underline cursor-pointer disabled:opacity-50"
           >
-            Download blank spreadsheet template
+            Download blank XLSX template
           </button>
           <button
             type="button"

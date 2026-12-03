@@ -25,6 +25,6 @@ describe('ContextBar single choice', () => {
     render(<ContextBar filters={f} departments={[dept('d1'), dept('d2')]} curricula={[cur('c1', 'd1'), cur('c2', 'd2')]} />)
     expect(f.setDepartment).not.toHaveBeenCalled()
     expect(f.setCurriculum).not.toHaveBeenCalled()
-    expect(screen.getByText(/All departments ·/)).toBeTruthy()
+    expect(screen.getByText('Select a curriculum…')).toBeTruthy()
   })
 })

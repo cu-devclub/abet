@@ -25,7 +25,7 @@ type UserRepository interface {
 	GetByID(ctx context.Context, id uuid.UUID) (*domain.User, error)
 	GetByEmail(ctx context.Context, email string) (*domain.User, error)
 	List(ctx context.Context, f UserFilter) ([]domain.User, error)
-	// Update writes the mutable columns (role, department, curriculum) and replaces the admin_scopes set
+	// Update writes the mutable columns (role, department) and the user's curricula and replaces the admin_scopes set
 	// with u.AdminScope (nil = no scopes). One transaction.
 	Update(ctx context.Context, u *domain.User) error
 	Delete(ctx context.Context, id uuid.UUID) error
@@ -55,19 +55,19 @@ type AdminScopeInput struct {
 }
 
 type CreateUserInput struct {
-	Email        string
-	Role         domain.Role
-	DepartmentID *uuid.UUID
-	CurriculumID *uuid.UUID
-	AdminScope   *AdminScopeInput
+	Email         string
+	Role          domain.Role
+	DepartmentID  *uuid.UUID
+	CurriculumIDs []uuid.UUID
+	AdminScope    *AdminScopeInput
 }
 
 type UpdateUserInput struct {
-	ID           uuid.UUID
-	Role         *domain.Role
-	DepartmentID OptionalID
-	CurriculumID OptionalID
-	AdminScope   *AdminScopeInput
+	ID            uuid.UUID
+	Role          *domain.Role
+	DepartmentID  OptionalID
+	CurriculumIDs *[]uuid.UUID // nil = unchanged
+	AdminScope    *AdminScopeInput
 }
 
 type ListUsersInput struct {

@@ -19,9 +19,9 @@ interface NavItem {
 
 const NAV_ITEMS: NavItem[] = [
   { to: '/portfolios', label: 'Course Portfolios', icon: BookOpen },
-  { to: '/courses', label: 'Courses', icon: BookMarked, capability: 'manage_courses' },
+  { to: '/courses', label: 'Course Management', icon: BookMarked, capability: 'manage_courses' },
   { to: '/covers', label: 'Cover Page', icon: Layers, capability: 'manage_covers' },
-  { to: '/users', label: 'Users', icon: Users, capability: 'manage_users' },
+  { to: '/users', label: 'Users Management', icon: Users, capability: 'manage_users' },
   { to: '/departments', label: 'Departments', icon: Building2, capability: 'manage_org' },
   { to: '/curricula', label: 'Curriculums', icon: GraduationCap, capability: 'manage_org' },
   { to: '/config', label: 'System Config', icon: Settings, capability: 'manage_system' },

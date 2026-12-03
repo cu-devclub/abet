@@ -25,6 +25,7 @@ type Querier interface {
 	DeleteOrphanCourses(ctx context.Context, ids []uuid.UUID) (int64, error)
 	DeleteSubmissionIssuesByCode(ctx context.Context, arg DeleteSubmissionIssuesByCodeParams) error
 	DeleteUser(ctx context.Context, id uuid.UUID) (int64, error)
+	DeleteUserCurricula(ctx context.Context, userID uuid.UUID) error
 	GetCurriculum(ctx context.Context, id uuid.UUID) (GetCurriculumRow, error)
 	GetDepartment(ctx context.Context, id uuid.UUID) (GetDepartmentRow, error)
 	GetLatestGeneratedSubmission(ctx context.Context, offeringID uuid.UUID) (GetLatestGeneratedSubmissionRow, error)
@@ -38,6 +39,7 @@ type Querier interface {
 	InsertAdminScopeDepartment(ctx context.Context, arg InsertAdminScopeDepartmentParams) error
 	InsertSubmission(ctx context.Context, arg InsertSubmissionParams) error
 	InsertSubmissionIssues(ctx context.Context, arg InsertSubmissionIssuesParams) error
+	InsertUserCurriculum(ctx context.Context, arg InsertUserCurriculumParams) error
 	ListActorScopeCurricula(ctx context.Context, userID uuid.UUID) ([]ListActorScopeCurriculaRow, error)
 	ListAdminScopeCurricula(ctx context.Context, dollar_1 []uuid.UUID) ([]ListAdminScopeCurriculaRow, error)
 	ListAdminScopeDepartments(ctx context.Context, dollar_1 []uuid.UUID) ([]ListAdminScopeDepartmentsRow, error)
@@ -59,6 +61,7 @@ type Querier interface {
 	ListSubmissionIssues(ctx context.Context, submissionID uuid.UUID) ([]ListSubmissionIssuesRow, error)
 	ListSubmissionStatuses(ctx context.Context, ids []uuid.UUID) ([]ListSubmissionStatusesRow, error)
 	ListSubmissionsByOffering(ctx context.Context, offeringID uuid.UUID) ([]ListSubmissionsByOfferingRow, error)
+	ListUserCurricula(ctx context.Context, dollar_1 []uuid.UUID) ([]ListUserCurriculaRow, error)
 	ListUserGrants(ctx context.Context, arg ListUserGrantsParams) ([]ListUserGrantsRow, error)
 	ListUsers(ctx context.Context, arg ListUsersParams) ([]ListUsersRow, error)
 	ListUsersByEmails(ctx context.Context, emails []string) ([]ListUsersByEmailsRow, error)

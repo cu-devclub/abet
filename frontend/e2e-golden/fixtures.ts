@@ -33,18 +33,18 @@ const noCaps = { manage_org: false, manage_users: false, manage_courses: false, 
 
 const me = {
   super: {
-    user: { ...baseUser, id: 'u-super', email: 'root@example.edu', name: 'Somchai Admin', role: 'super_admin', department: null, curriculum: null, admin_scope: null },
+    user: { ...baseUser, id: 'u-super', email: 'root@example.edu', name: 'Somchai Admin', role: 'super_admin', department: null, curricula: [], admin_scope: null },
     capabilities: { manage_org: true, manage_users: true, manage_courses: true, manage_covers: true, manage_system: true },
   },
   admin: {
     user: {
-      ...baseUser, id: 'u-admin', email: 'admin@example.edu', name: 'Malee Admin', role: 'admin', department: D1, curriculum: C1,
+      ...baseUser, id: 'u-admin', email: 'admin@example.edu', name: 'Malee Admin', role: 'admin', department: D1, curricula: [C1],
       admin_scope: { departments: [D1], curricula: [C1] },
     },
     capabilities: { ...noCaps, manage_users: true, manage_courses: true, manage_covers: true },
   },
   instructor: {
-    user: { ...baseUser, id: 'u-inst', email: 'teacher@example.edu', name: 'Niran Instructor', role: 'instructor', department: D1, curriculum: C1, admin_scope: null },
+    user: { ...baseUser, id: 'u-inst', email: 'teacher@example.edu', name: 'Niran Instructor', role: 'instructor', department: D1, curricula: [C1], admin_scope: null },
     capabilities: noCaps,
   },
 }

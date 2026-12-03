@@ -1,24 +1,20 @@
 import { useMemo, useState } from 'react'
-import { FileText, Plus, Trash2 } from 'lucide-react'
+import { Trash2 } from 'lucide-react'
 import { PageHeader } from '../../components/layout/PageHeader'
 import { Button } from '../../components/ui/Button'
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog'
-import { Count, FilterToolbar, type ActiveFilter } from '../../components/ui/FilterToolbar'
-import { SearchableSelect } from '../../components/ui/SearchableSelect'
+import { Count, FilterToolbar } from '../../components/ui/FilterToolbar'
 import { PageSpinner } from '../../components/ui/Spinner'
 import { useToast } from '../../components/ui/useToast'
 import { plural } from '../../lib/format'
 import { sortRows, useSort } from '../../lib/useSort'
 import type { Curriculum } from '../curricula/types'
-import { DeptCurriculumFilters } from '../shared/DeptCurriculumFilters'
-import { orgPills } from '../shared/orgPills'
 import { useOrgFilters } from '../shared/useOrgFilters'
 import { useOrgOptions } from '../shared/useOrgOptions'
 import { useDownloadCover, useRemoveCovers } from './api'
 import { CoverPreviewModal } from './components/CoverPreviewModal'
 import { CoverTable, type CoverSortField } from './components/CoverTable'
 import { UploadCoverModal } from './components/UploadCoverModal'
-import { COVER_STATUS_OPTIONS, type CoverStatus } from './types'
 
 type Dialog =
   | { kind: 'upload'; curriculum: Curriculum | null }
@@ -29,8 +25,6 @@ type Dialog =
 
 function sortValue(curr: Curriculum, field: CoverSortField): string {
   switch (field) {
-    case 'code':
-      return curr.code
     case 'name':
       return curr.name
     case 'department':
@@ -46,37 +40,23 @@ export function CoversPage() {
   const toast = useToast()
   const org = useOrgOptions()
   const filters = useOrgFilters()
-  const sort = useSort<CoverSortField>('code')
-  const [status, setStatus] = useState<CoverStatus | ''>('')
+  const sort = useSort<CoverSortField>('department')
   const [selected, setSelected] = useState<string[]>([])
   const [dialog, setDialog] = useState<Dialog>(null)
   const remove = useRemoveCovers()
   const download = useDownloadCover()
-  const { curricula, departments } = org
+  const { curricula } = org
 
   const query = filters.search.trim().toLowerCase()
   const rows = useMemo(() => {
     const filtered = curricula.filter((curr) => {
-      if (filters.departmentId && curr.department.id !== filters.departmentId) return false
-      if (filters.curriculumId && curr.id !== filters.curriculumId) return false
-      if (status === 'has_cover' && !curr.cover) return false
-      if (status === 'no_cover' && curr.cover) return false
       if (!query) return true
       return [curr.name, curr.code, curr.department.name, curr.cover?.filename].some((v) => v?.toLowerCase().includes(query))
     })
     return sortRows(filtered, (c) => sortValue(c, sort.field), sort.direction)
-  }, [curricula, filters.departmentId, filters.curriculumId, status, query, sort.field, sort.direction])
+  }, [curricula, query, sort.field, sort.direction])
 
   const selectedWithCovers = curricula.filter((c) => selected.includes(c.id) && c.cover)
-  const pills: ActiveFilter[] = orgPills(filters, departments, curricula).filter((p) => p.key !== 'sem')
-  if (status) {
-    const label = COVER_STATUS_OPTIONS.find((o) => o.value === status)?.label
-    pills.splice(2, 0, { key: 'status', label: `Status: ${label}`, onClear: () => setStatus('') })
-  }
-  const clearAll = () => {
-    filters.clearAll()
-    setStatus('')
-  }
 
   const toggle = (id: string) => setSelected((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]))
   const toggleAll = () => setSelected(selected.length === rows.length ? [] : rows.map((c) => c.id))
@@ -106,43 +86,22 @@ export function CoversPage() {
                   Remove Covers ({selectedWithCovers.length})
                 </Button>
               )}
-              <Button icon={Plus} onClick={() => setDialog({ kind: 'upload', curriculum: null })} disabled={curricula.length === 0}>
-                Upload Cover PDF
-              </Button>
             </>
           }
         />
-        <div className="flex flex-wrap items-center gap-2.5">
-          <DeptCurriculumFilters
-            departments={departments}
-            curricula={curricula}
-            departmentId={filters.departmentId}
-            curriculumId={filters.curriculumId}
-            onDepartmentChange={filters.setDepartment}
-            onCurriculumChange={filters.setCurriculum}
-          />
-          <SearchableSelect
-            label="Cover Status"
-            value={status}
-            onChange={(v) => setStatus(v as CoverStatus | '')}
-            options={COVER_STATUS_OPTIONS.map((o) => ({ value: o.value, label: o.label }))}
-            allLabel="All Statuses"
-            icon={FileText}
-          />
-        </div>
       </div>
 
       <FilterToolbar
         search={filters.search}
         onSearch={filters.setSearch}
-        placeholder="Search curriculum code, name, department, cover..."
+        placeholder="Search curriculum, department, cover..."
         summary={
           <>
             Showing <Count>{rows.length}</Count> {plural(rows.length, 'curriculum', 'curriculums')}
           </>
         }
-        filters={pills}
-        onClearAll={clearAll}
+        filters={[]}
+        onClearAll={filters.clearAll}
       />
 
       {org.isLoading ? (

@@ -44,11 +44,11 @@ func (r *AdminScopeRequest) toInput() *port.AdminScopeInput {
 }
 
 type CreateUserRequest struct {
-	Email        string             `json:"email" validate:"required,max=254"`
-	Role         string             `json:"role" validate:"required"`
-	DepartmentID *uuid.UUID         `json:"department_id"`
-	CurriculumID *uuid.UUID         `json:"curriculum_id"`
-	AdminScope   *AdminScopeRequest `json:"admin_scope"`
+	Email         string             `json:"email" validate:"required,max=254"`
+	Role          string             `json:"role" validate:"required"`
+	DepartmentID  *uuid.UUID         `json:"department_id"`
+	CurriculumIDs []uuid.UUID        `json:"curriculum_ids"`
+	AdminScope    *AdminScopeRequest `json:"admin_scope"`
 }
 
 func (r CreateUserRequest) Validate() error { return Validate(r) }
@@ -56,23 +56,23 @@ func (r CreateUserRequest) Validate() error { return Validate(r) }
 func (r CreateUserRequest) ToInput() port.CreateUserInput {
 	return port.CreateUserInput{
 		Email: r.Email, Role: domain.Role(r.Role), DepartmentID: r.DepartmentID,
-		CurriculumID: r.CurriculumID, AdminScope: r.AdminScope.toInput(),
+		CurriculumIDs: r.CurriculumIDs, AdminScope: r.AdminScope.toInput(),
 	}
 }
 
 // UpdateUserRequest: every field optional; email is immutable and therefore not accepted.
 type UpdateUserRequest struct {
-	Role         *string            `json:"role"`
-	DepartmentID OptionalUUID       `json:"department_id"`
-	CurriculumID OptionalUUID       `json:"curriculum_id"`
-	AdminScope   *AdminScopeRequest `json:"admin_scope"`
+	Role          *string            `json:"role"`
+	DepartmentID  OptionalUUID       `json:"department_id"`
+	CurriculumIDs *[]uuid.UUID       `json:"curriculum_ids"`
+	AdminScope    *AdminScopeRequest `json:"admin_scope"`
 }
 
 func (r UpdateUserRequest) Validate() error { return Validate(r) }
 
 func (r UpdateUserRequest) ToInput(id uuid.UUID) port.UpdateUserInput {
 	in := port.UpdateUserInput{
-		ID: id, DepartmentID: r.DepartmentID.toPort(), CurriculumID: r.CurriculumID.toPort(),
+		ID: id, DepartmentID: r.DepartmentID.toPort(), CurriculumIDs: r.CurriculumIDs,
 		AdminScope: r.AdminScope.toInput(),
 	}
 	if r.Role != nil {
@@ -94,7 +94,7 @@ type UserResponse struct {
 	PictureURL  string              `json:"picture_url"`
 	Role        domain.Role         `json:"role"`
 	Department  *RefResponse        `json:"department"`
-	Curriculum  *RefResponse        `json:"curriculum"`
+	Curricula   []RefResponse       `json:"curricula"`
 	AdminScope  *AdminScopeResponse `json:"admin_scope"`
 	LastLoginAt *string             `json:"last_login_at"`
 	Editable    bool                `json:"editable"`
@@ -107,7 +107,7 @@ type UserResponse struct {
 func UserFromDomain(u *domain.User, caller *domain.Actor) UserResponse {
 	out := UserResponse{
 		ID: u.ID, Email: u.Email, Name: u.Name, PictureURL: u.PictureURL, Role: u.Role,
-		Department: refPtr(u.Department), Curriculum: refPtr(u.Curriculum),
+		Department: refPtr(u.Department), Curricula: refsFromDomain(u.Curricula),
 		LastLoginAt: formatTimePtr(u.LastLoginAt),
 		Editable:    caller.CanManageUser(u.ScopeInfo()) && u.ID != caller.UserID,
 		CreatedAt:   FormatTime(u.CreatedAt), UpdatedAt: FormatTime(u.UpdatedAt),
@@ -156,4 +156,20 @@ func MeFromResult(r *port.MeResult, caller *domain.Actor) MeResponse {
 			ManageOrg: r.ManageOrg, ManageUsers: r.ManageUsers, ManageCourses: r.ManageCourses, ManageCovers: r.ManageCovers, ManageSystem: r.ManageSystem,
 		},
 	}
+}
+
+func refsFromDomain(rs []domain.Ref) []RefResponse {
+	out := make([]RefResponse, 0, len(rs))
+	for _, r := range rs {
+		out = append(out, RefFromDomain(r))
+	}
+	return out
+}
+
+func curriculumIDs(rs []domain.Ref) []uuid.UUID {
+	out := make([]uuid.UUID, 0, len(rs))
+	for _, r := range rs {
+		out = append(out, r.ID)
+	}
+	return out
 }

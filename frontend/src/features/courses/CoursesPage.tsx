@@ -3,12 +3,11 @@ import { Plus, Trash2 } from 'lucide-react'
 import { PageHeader } from '../../components/layout/PageHeader'
 import { Alert } from '../../components/ui/Alert'
 import { Button } from '../../components/ui/Button'
-import { Count, FilterToolbar } from '../../components/ui/FilterToolbar'
+import { EmptyState } from '../../components/ui/EmptyState'
+import { FilterToolbar } from '../../components/ui/FilterToolbar'
 import { PageSpinner } from '../../components/ui/Spinner'
-import { plural } from '../../lib/format'
 import { sortRows, useSort } from '../../lib/useSort'
-import { ContextBar } from '../shared/ContextBar'
-import { orgPills } from '../shared/orgPills'
+import { ContextBar, SelectionLine } from '../shared/ContextBar'
 import { useOrgFilters } from '../shared/useOrgFilters'
 import { useOrgOptions } from '../shared/useOrgOptions'
 import { useOfferings } from './api'
@@ -62,7 +61,7 @@ export function CoursesPage() {
     const filtered = (offerings.data ?? []).filter((o) => {
       if (filters.semesters.length > 0 && !filters.semesters.includes(o.semester)) return false
       if (!query) return true
-      return [o.course_code, o.course_name, o.department.name, o.curriculum.name].some((v) => v.toLowerCase().includes(query))
+      return [o.course_code, o.course_name].some((v) => v.toLowerCase().includes(query))
     })
     return sortRows(filtered, (o) => sortValue(o, sort.field), sort.direction)
   }, [offerings.data, filters.semesters, query, sort.field, sort.direction])
@@ -77,8 +76,8 @@ export function CoursesPage() {
     <div className="p-6 space-y-5 w-full">
       <div className="space-y-4">
         <PageHeader
-          title="Courses"
-          subtitle="Set up the courses offered each semester and choose which instructors and staff can upload or download each course's portfolio."
+          title="Course Management"
+          subtitle="Select a curriculum to manage your courses."
           actions={
             <>
               {selectedOfferings.length > 0 && (
@@ -86,55 +85,61 @@ export function CoursesPage() {
                   Delete selected courses ({selectedOfferings.length})
                 </Button>
               )}
-              <Button icon={Plus} onClick={() => setDialog({ kind: 'form', offering: null })} disabled={year === undefined || org.isLoading}>
-                Add courses
-              </Button>
             </>
           }
         />
-        <ContextBar
-          filters={filters}
-          departments={org.departments}
-          curricula={org.curricula}
-          hint="Importing a spreadsheet of courses needs one curriculum chosen."
-        />
+        <ContextBar filters={filters} departments={org.departments} curricula={org.curricula} />
       </div>
 
-      <FilterToolbar
-        search={filters.search}
-        onSearch={filters.setSearch}
-        placeholder="Search by course ID, name, department or curriculum…"
-        summary={
-          <>
-            Showing <Count>{rows.length}</Count> {plural(rows.length, 'course')} in <span className="font-semibold text-indigo-600">{year ?? '…'}</span>
-          </>
-        }
-        filters={orgPills(filters, org.departments, org.curricula)}
-        onClearAll={filters.clearAll}
-      />
-
-      {offerings.error && <Alert>{offerings.error.message}</Alert>}
-      {offerings.isPending && params !== null ? (
-        <PageSpinner />
+      {!curriculumId ? (
+        <EmptyState>Select a department and curriculum above to manage its courses.</EmptyState>
       ) : (
-        year !== undefined && (
-          <OfferingTable
-            rows={rows}
-            year={year}
-            hasContext={Boolean(departmentId || curriculumId)}
-            sort={sort}
-            selected={visibleSelected}
-            expanded={expanded}
-            semesters={filters.semesters}
-            onSemestersChange={filters.setSemesters}
-            onToggleSelect={(id) => setSelected((prev) => toggle(prev, id))}
-            onToggleSelectAll={() => setSelected(visibleSelected.length === rows.length ? [] : rows.map((o) => o.id))}
-            onToggleExpand={(id) => setExpanded((prev) => toggle(prev, id))}
-            onEdit={(offering) => setDialog({ kind: 'form', offering })}
-            onAssign={(offering, entries) => setDialog({ kind: 'assign', offering, entries })}
-            onEditAccess={(offering, entry) => setDialog({ kind: 'edit-access', offering, entry })}
+        <>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <SelectionLine filters={filters} departments={org.departments} curricula={org.curricula} />
+            <div className="flex flex-wrap items-center gap-3">
+              <span className="text-xs text-gray-500">Add a course individually or import multiple courses using a XLSX.</span>
+              <Button icon={Plus} onClick={() => setDialog({ kind: 'form', offering: null })} disabled={year === undefined || org.isLoading}>
+                Add/Import courses
+              </Button>
+            </div>
+          </div>
+
+          <p className="text-sm text-gray-500">Set up the courses offered each semester and choose which instructors and staff can upload or download each course's portfolio.</p>
+
+          <FilterToolbar
+            search={filters.search}
+            onSearch={filters.setSearch}
+            placeholder="Search by course ID or name…"
+            summary={null}
+            filters={[]}
+            onClearAll={filters.clearAll}
           />
-        )
+
+          {offerings.error && <Alert>{offerings.error.message}</Alert>}
+          {offerings.isPending && params !== null ? (
+            <PageSpinner />
+          ) : (
+            year !== undefined && (
+              <OfferingTable
+                rows={rows}
+                year={year}
+                hasContext={Boolean(departmentId || curriculumId)}
+                sort={sort}
+                selected={visibleSelected}
+                expanded={expanded}
+                semesters={filters.semesters}
+                onSemestersChange={filters.setSemesters}
+                onToggleSelect={(id) => setSelected((prev) => toggle(prev, id))}
+                onToggleSelectAll={() => setSelected(visibleSelected.length === rows.length ? [] : rows.map((o) => o.id))}
+                onToggleExpand={(id) => setExpanded((prev) => toggle(prev, id))}
+                onEdit={(offering) => setDialog({ kind: 'form', offering })}
+                onAssign={(offering, entries) => setDialog({ kind: 'assign', offering, entries })}
+                onEditAccess={(offering, entry) => setDialog({ kind: 'edit-access', offering, entry })}
+              />
+            )
+          )}
+        </>
       )}
 
       {dialog?.kind === 'form' && year !== undefined && (

@@ -38,7 +38,7 @@ var _ = Describe("access commands", func() {
 		in := func() port.SetAccessInput { return port.SetAccessInput{CanUpload: true, CanDownload: true} }
 		var target *domain.User
 		BeforeEach(func() {
-			target = &domain.User{ID: uuid.New(), Email: "i@chula.ac.th", Name: "I", Role: domain.RoleInstructor, CurriculumID: &curID}
+			target = &domain.User{ID: uuid.New(), Email: "i@chula.ac.th", Name: "I", Role: domain.RoleInstructor, Curricula: []domain.Ref{{ID: curID}}}
 		})
 		run := func(actor *domain.Actor, i port.SetAccessInput) (*domain.AccessEntry, error) {
 			i.OfferingID, i.UserID = off.ID, target.ID
@@ -93,7 +93,7 @@ var _ = Describe("access commands", func() {
 		})
 
 		It("forbids an admin from assigning a user outside their scope", func() {
-			target.CurriculumID = ptr(uuid.New())
+			target.Curricula = []domain.Ref{{ID: uuid.New()}}
 			offerings.EXPECT().GetByID(ctx, off.ID).Return(off, nil)
 			users.EXPECT().GetByID(ctx, target.ID).Return(target, nil)
 			_, err := run(adminOf(curID), in())
@@ -101,7 +101,7 @@ var _ = Describe("access commands", func() {
 		})
 
 		It("lets a super admin assign anybody", func() {
-			target.CurriculumID = nil
+			target.Curricula = nil
 			offerings.EXPECT().GetByID(ctx, off.ID).Return(off, nil)
 			users.EXPECT().GetByID(ctx, target.ID).Return(target, nil)
 			access.EXPECT().Upsert(ctx, off.ID, target.ID, true, true).Return(nil)

@@ -188,7 +188,7 @@ var _ = Describe("queries", func() {
 
 			It("returns only the own curriculum when the user has one", func() {
 				repo.EXPECT().List(ctx, &deptA).Return(currs[:2], nil)
-				a := &domain.Actor{UserID: uuid.New(), Role: domain.RoleInstructor, DepartmentID: &deptA, CurriculumID: &currB}
+				a := &domain.Actor{UserID: uuid.New(), Role: domain.RoleInstructor, DepartmentID: &deptA, CurriculumIDs: []uuid.UUID{currB}}
 				got, err := queries.NewListCurriculaHandler(repo).Execute(ctx, a, nil)
 				Expect(err).NotTo(HaveOccurred())
 				Expect(ccodes(got)).To(Equal([]string{"CB"}))

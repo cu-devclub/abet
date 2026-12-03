@@ -88,7 +88,7 @@ const users: User[] = [
   meSuper.user,
   meAdmin.user,
   meInstructor.user,
-  { ...meInstructor.user, id: 'u-staff', email: 'anan@example.edu', name: 'Anan Staff', role: 'staff' as Role, department: null, curriculum: null },
+  { ...meInstructor.user, id: 'u-staff', email: 'anan@example.edu', name: 'Anan Staff', role: 'staff' as Role, department: null, curricula: [] },
 ]
 const coverCurricula: Curriculum[] = curricula.map((c, i) =>
   i % 2 === 0 ? { ...c, cover: { filename: `${c.code}-cover.pdf`, size_bytes: 482_113, updated_at: '2026-09-01T04:00:00Z' } } : c,

@@ -47,7 +47,7 @@ export function makeMe(role: 'super_admin' | 'admin' | 'instructor' | 'staff', e
       picture_url: null,
       role,
       department: null,
-      curriculum: null,
+      curricula: [],
       admin_scope: null,
       last_login_at: null,
       editable: true,

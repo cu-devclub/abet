@@ -29,9 +29,12 @@ func (r *UserRepository) Create(ctx context.Context, u *domain.User) error {
 	err := r.store.WithTx(ctx, func(q *sqlc.Queries) error {
 		if err := q.CreateUser(ctx, sqlc.CreateUserParams{
 			ID: u.ID, Email: u.Email, Name: u.Name, PictureUrl: u.PictureURL, Role: string(u.Role),
-			DepartmentID: nullUUID(u.DepartmentID), CurriculumID: nullUUID(u.CurriculumID),
-			CreatedAt: u.CreatedAt, UpdatedAt: u.UpdatedAt,
+			DepartmentID: nullUUID(u.DepartmentID),
+			CreatedAt:    u.CreatedAt, UpdatedAt: u.UpdatedAt,
 		}); err != nil {
+			return err
+		}
+		if err := replaceCurricula(ctx, q, u); err != nil {
 			return err
 		}
 		return replaceScopes(ctx, q, u)
@@ -44,7 +47,7 @@ func (r *UserRepository) GetByID(ctx context.Context, id uuid.UUID) (*domain.Use
 	if err != nil {
 		return nil, mapErr("get user", err)
 	}
-	return r.withScope(ctx, userFromRow(sqlc.ListUsersRow(row)))
+	return r.withDetails(ctx, userFromRow(sqlc.ListUsersRow(row)))
 }
 
 func (r *UserRepository) GetByEmail(ctx context.Context, email string) (*domain.User, error) {
@@ -52,7 +55,7 @@ func (r *UserRepository) GetByEmail(ctx context.Context, email string) (*domain.
 	if err != nil {
 		return nil, mapErr("get user by email", err)
 	}
-	return r.withScope(ctx, userFromRow(sqlc.ListUsersRow(row)))
+	return r.withDetails(ctx, userFromRow(sqlc.ListUsersRow(row)))
 }
 
 func (r *UserRepository) List(ctx context.Context, f port.UserFilter) ([]domain.User, error) {
@@ -69,13 +72,24 @@ func (r *UserRepository) List(ctx context.Context, f port.UserFilter) ([]domain.
 		return nil, mapErr("list users", err)
 	}
 	users := make([]domain.User, 0, len(rows))
+	allIDs := make([]uuid.UUID, 0, len(rows))
 	var adminIDs []uuid.UUID
 	for _, row := range rows {
 		u := userFromRow(row)
+		allIDs = append(allIDs, u.ID)
 		if u.Role == domain.RoleAdmin {
 			adminIDs = append(adminIDs, u.ID)
 		}
 		users = append(users, *u)
+	}
+	if len(allIDs) > 0 {
+		byUser, err := r.loadCurricula(ctx, allIDs)
+		if err != nil {
+			return nil, err
+		}
+		for i := range users {
+			users[i].Curricula = byUser[users[i].ID]
+		}
 	}
 	if len(adminIDs) > 0 {
 		scopes, err := r.loadScopes(ctx, adminIDs)
@@ -95,13 +109,16 @@ func (r *UserRepository) Update(ctx context.Context, u *domain.User) error {
 	err := r.store.WithTx(ctx, func(q *sqlc.Queries) error {
 		n, err := q.UpdateUser(ctx, sqlc.UpdateUserParams{
 			ID: u.ID, Role: string(u.Role), DepartmentID: nullUUID(u.DepartmentID),
-			CurriculumID: nullUUID(u.CurriculumID), UpdatedAt: u.UpdatedAt,
+			UpdatedAt: u.UpdatedAt,
 		})
 		if err != nil {
 			return err
 		}
 		if n == 0 {
 			return domain.ErrNotFound
+		}
+		if err := replaceCurricula(ctx, q, u); err != nil {
+			return err
 		}
 		return replaceScopes(ctx, q, u)
 	})
@@ -146,7 +163,14 @@ func (r *UserRepository) LoadActor(ctx context.Context, id uuid.UUID) (*domain.A
 	}
 	a := &domain.Actor{
 		UserID: row.ID, Name: row.Name, Email: row.Email, Role: domain.Role(row.Role),
-		DepartmentID: ptrUUID(row.DepartmentID), CurriculumID: ptrUUID(row.CurriculumID),
+		DepartmentID: ptrUUID(row.DepartmentID),
+	}
+	own, err := r.store.q.ListUserCurricula(ctx, []uuid.UUID{id})
+	if err != nil {
+		return nil, mapErr("load actor", err)
+	}
+	for _, c := range own {
+		a.CurriculumIDs = append(a.CurriculumIDs, c.ID)
 	}
 	if a.Role != domain.RoleAdmin {
 		return a, nil
@@ -198,7 +222,38 @@ func replaceScopes(ctx context.Context, q *sqlc.Queries, u *domain.User) error {
 	return nil
 }
 
-func (r *UserRepository) withScope(ctx context.Context, u *domain.User) (*domain.User, error) {
+// replaceCurricula rewrites the user_curricula rows of u.
+func replaceCurricula(ctx context.Context, q *sqlc.Queries, u *domain.User) error {
+	if err := q.DeleteUserCurricula(ctx, u.ID); err != nil {
+		return err
+	}
+	for _, c := range u.Curricula {
+		if err := q.InsertUserCurriculum(ctx, sqlc.InsertUserCurriculumParams{UserID: u.ID, CurriculumID: c.ID}); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// loadCurricula returns the curricula (ordered by code) of every given user id.
+func (r *UserRepository) loadCurricula(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID][]domain.Ref, error) {
+	rows, err := r.store.q.ListUserCurricula(ctx, ids)
+	if err != nil {
+		return nil, mapErr("load user curricula", err)
+	}
+	out := make(map[uuid.UUID][]domain.Ref, len(ids))
+	for _, c := range rows {
+		out[c.UserID] = append(out[c.UserID], domain.Ref{ID: c.ID, Code: c.Code, Name: c.Name})
+	}
+	return out, nil
+}
+
+func (r *UserRepository) withDetails(ctx context.Context, u *domain.User) (*domain.User, error) {
+	byUser, err := r.loadCurricula(ctx, []uuid.UUID{u.ID})
+	if err != nil {
+		return nil, err
+	}
+	u.Curricula = byUser[u.ID]
 	if u.Role != domain.RoleAdmin {
 		return u, nil
 	}
@@ -238,14 +293,11 @@ func (r *UserRepository) loadScopes(ctx context.Context, ids []uuid.UUID) (map[u
 func userFromRow(row sqlc.ListUsersRow) *domain.User {
 	u := &domain.User{
 		ID: row.ID, Email: row.Email, Name: row.Name, PictureURL: row.PictureUrl, Role: domain.Role(row.Role),
-		DepartmentID: ptrUUID(row.DepartmentID), CurriculumID: ptrUUID(row.CurriculumID),
+		DepartmentID: ptrUUID(row.DepartmentID), Curricula: []domain.Ref{},
 		LastLoginAt: row.LastLoginAt, CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt,
 	}
 	if u.DepartmentID != nil {
 		u.Department = &domain.Ref{ID: *u.DepartmentID, Code: row.DepartmentCode, Name: row.DepartmentName}
-	}
-	if u.CurriculumID != nil {
-		u.Curriculum = &domain.Ref{ID: *u.CurriculumID, Code: row.CurriculumCode, Name: row.CurriculumName}
 	}
 	return u
 }

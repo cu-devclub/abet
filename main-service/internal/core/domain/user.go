@@ -20,9 +20,9 @@ type User struct {
 	PictureURL   string
 	Role         Role
 	DepartmentID *uuid.UUID
-	CurriculumID *uuid.UUID
 	Department   *Ref
-	Curriculum   *Ref
+	// Curricula are the user's curricula (all inside DepartmentID).
+	Curricula []Ref
 	// AdminScope is non-nil only for role=admin.
 	AdminScope  *AdminScope
 	LastLoginAt *time.Time
@@ -32,5 +32,13 @@ type User struct {
 
 // ScopeInfo returns the fields scope checks need.
 func (u *User) ScopeInfo() UserScopeInfo {
-	return UserScopeInfo{UserID: u.ID, Role: u.Role, DepartmentID: u.DepartmentID, CurriculumID: u.CurriculumID}
+	return UserScopeInfo{UserID: u.ID, Role: u.Role, DepartmentID: u.DepartmentID, CurriculumIDs: u.curriculumIDs()}
+}
+
+func (u *User) curriculumIDs() []uuid.UUID {
+	ids := make([]uuid.UUID, 0, len(u.Curricula))
+	for _, c := range u.Curricula {
+		ids = append(ids, c.ID)
+	}
+	return ids
 }
