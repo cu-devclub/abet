@@ -142,7 +142,6 @@ WHERE (sqlc.narg('academic_year')::int IS NULL OR o.academic_year = sqlc.narg('a
         OR c.name ILIKE '%' || sqlc.narg('search')::text || '%')
   AND (sqlc.arg('all')::bool
         OR c.curriculum_id = ANY(sqlc.arg('curriculum_ids')::uuid[])
-        OR (sqlc.narg('staff_department_id')::uuid IS NOT NULL AND cu.department_id = sqlc.narg('staff_department_id')::uuid)
         OR EXISTS (SELECT 1 FROM course_access a WHERE a.offering_id = o.id AND a.user_id = sqlc.arg('user_id')::uuid))
 ORDER BY c.code, o.semester;
 

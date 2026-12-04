@@ -73,18 +73,18 @@ func (mr *MockAccessRepositoryMockRecorder) List(ctx, offeringID any) *gomock.Ca
 }
 
 // ListDefaultStaff mocks base method.
-func (m *MockAccessRepository) ListDefaultStaff(ctx context.Context, offeringID, departmentID uuid.UUID) ([]port.DefaultStaff, error) {
+func (m *MockAccessRepository) ListDefaultStaff(ctx context.Context, offeringID, curriculumID uuid.UUID) ([]port.DefaultStaff, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "ListDefaultStaff", ctx, offeringID, departmentID)
+	ret := m.ctrl.Call(m, "ListDefaultStaff", ctx, offeringID, curriculumID)
 	ret0, _ := ret[0].([]port.DefaultStaff)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
 // ListDefaultStaff indicates an expected call of ListDefaultStaff.
-func (mr *MockAccessRepositoryMockRecorder) ListDefaultStaff(ctx, offeringID, departmentID any) *gomock.Call {
+func (mr *MockAccessRepositoryMockRecorder) ListDefaultStaff(ctx, offeringID, curriculumID any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListDefaultStaff", reflect.TypeOf((*MockAccessRepository)(nil).ListDefaultStaff), ctx, offeringID, departmentID)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListDefaultStaff", reflect.TypeOf((*MockAccessRepository)(nil).ListDefaultStaff), ctx, offeringID, curriculumID)
 }
 
 // Upsert mocks base method.

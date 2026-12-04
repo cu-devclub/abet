@@ -410,21 +410,19 @@ WHERE ($1::int IS NULL OR o.academic_year = $1::int)
         OR c.name ILIKE '%' || $5::text || '%')
   AND ($6::bool
         OR c.curriculum_id = ANY($7::uuid[])
-        OR ($8::uuid IS NOT NULL AND cu.department_id = $8::uuid)
-        OR EXISTS (SELECT 1 FROM course_access a WHERE a.offering_id = o.id AND a.user_id = $9::uuid))
+        OR EXISTS (SELECT 1 FROM course_access a WHERE a.offering_id = o.id AND a.user_id = $8::uuid))
 ORDER BY c.code, o.semester
 `
 
 type ListPortfolioRowsParams struct {
-	AcademicYear      *int32        `json:"academic_year"`
-	DepartmentID      uuid.NullUUID `json:"department_id"`
-	CurriculumID      uuid.NullUUID `json:"curriculum_id"`
-	Semester          *int16        `json:"semester"`
-	Search            *string       `json:"search"`
-	All               bool          `json:"all"`
-	CurriculumIds     []uuid.UUID   `json:"curriculum_ids"`
-	StaffDepartmentID uuid.NullUUID `json:"staff_department_id"`
-	UserID            uuid.UUID     `json:"user_id"`
+	AcademicYear  *int32        `json:"academic_year"`
+	DepartmentID  uuid.NullUUID `json:"department_id"`
+	CurriculumID  uuid.NullUUID `json:"curriculum_id"`
+	Semester      *int16        `json:"semester"`
+	Search        *string       `json:"search"`
+	All           bool          `json:"all"`
+	CurriculumIds []uuid.UUID   `json:"curriculum_ids"`
+	UserID        uuid.UUID     `json:"user_id"`
 }
 
 type ListPortfolioRowsRow struct {
@@ -463,7 +461,6 @@ func (q *Queries) ListPortfolioRows(ctx context.Context, arg ListPortfolioRowsPa
 		arg.Search,
 		arg.All,
 		arg.CurriculumIds,
-		arg.StaffDepartmentID,
 		arg.UserID,
 	)
 	if err != nil {

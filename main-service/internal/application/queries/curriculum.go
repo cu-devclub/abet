@@ -11,8 +11,8 @@ import (
 )
 
 // ListCurriculaHandler implements port.ListCurriculaUseCase (any authenticated caller).
-// super_admin and admin see every curriculum; an instructor or staff user only their own curriculum, or
-// (without one) the curricula of their department.
+// super_admin and admin see every curriculum; staff only their curricula (access permissions); other roles, or staff
+// without any, the curricula of their department.
 type ListCurriculaHandler struct {
 	repo port.CurriculumRepository
 }

@@ -21,8 +21,8 @@ type DefaultStaff struct {
 type AccessRepository interface {
 	// List returns the explicit rows of an offering (instructors first, then staff; by e-mail).
 	List(ctx context.Context, offeringID uuid.UUID) ([]domain.AccessEntry, error)
-	// ListDefaultStaff returns the staff users of the department that have no explicit row on the offering.
-	ListDefaultStaff(ctx context.Context, offeringID, departmentID uuid.UUID) ([]DefaultStaff, error)
+	// ListDefaultStaff returns the staff users holding the curriculum (user_curricula) that have no explicit row on the offering.
+	ListDefaultStaff(ctx context.Context, offeringID, curriculumID uuid.UUID) ([]DefaultStaff, error)
 	// Upsert writes the row with source "manual".
 	Upsert(ctx context.Context, offeringID, userID uuid.UUID, canUpload, canDownload bool) error
 	// Delete removes the explicit row; domain.ErrNotFound if there was none.

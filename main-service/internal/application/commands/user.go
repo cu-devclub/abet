@@ -18,6 +18,8 @@ type orgResolver struct {
 	currs port.CurriculumRepository
 }
 
+var errOnlyStaffCurricula = fmt.Errorf("%w: only staff can be assigned curricula", domain.ErrInvalidInput)
+
 // resolvePlacement checks that the ids exist and are consistent. The curricula imply the department
 // (auto-filled when the department is nil); every curriculum must belong to the department. Duplicates are dropped.
 func (o orgResolver) resolvePlacement(ctx context.Context, deptID *uuid.UUID, currIDs []uuid.UUID) (*uuid.UUID, []domain.Ref, error) {
@@ -116,6 +118,9 @@ func (h *CreateUserHandler) Execute(ctx context.Context, actor *domain.Actor, in
 			return nil, domain.ErrForbidden
 		}
 	}
+	if in.Role != domain.RoleStaff && len(in.CurriculumIDs) > 0 {
+		return nil, errOnlyStaffCurricula
+	}
 	deptID, curricula, err := h.org.resolvePlacement(ctx, in.DepartmentID, in.CurriculumIDs)
 	if err != nil {
 		return nil, err
@@ -208,6 +213,12 @@ func (h *UpdateUserHandler) Execute(ctx context.Context, actor *domain.Actor, in
 		if len(currIDs) > 0 && !in.DepartmentID.Set {
 			deptID = nil // derived from the curricula below
 		}
+	}
+	if newRole != domain.RoleStaff {
+		if in.CurriculumIDs != nil && len(*in.CurriculumIDs) > 0 {
+			return nil, errOnlyStaffCurricula
+		}
+		currIDs = nil // only staff hold curricula; leaving staff drops them
 	}
 	deptID, curricula, err := h.org.resolvePlacement(ctx, deptID, currIDs)
 	if err != nil {

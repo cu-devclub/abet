@@ -32,8 +32,8 @@ var (
 	// admin without any scope
 	adminNone  = &domain.Actor{UserID: uuid.New(), Role: domain.RoleAdmin}
 	instructor = &domain.Actor{UserID: uuid.New(), Role: domain.RoleInstructor, DepartmentID: &deptA}
-	staffA     = &domain.Actor{UserID: uuid.New(), Role: domain.RoleStaff, DepartmentID: &deptA}
-	staffNoDep = &domain.Actor{UserID: uuid.New(), Role: domain.RoleStaff}
+	staffA     = &domain.Actor{UserID: uuid.New(), Role: domain.RoleStaff, DepartmentID: &deptA, CurriculumIDs: []uuid.UUID{currA1}}
+	staffNoDep = &domain.Actor{UserID: uuid.New(), Role: domain.RoleStaff, DepartmentID: &deptA}
 )
 
 func ptr[T any](v T) *T { return &v }
@@ -185,24 +185,25 @@ var _ = Describe("Actor policy", func() {
 				domain.OfferingPerms{View: true, Upload: true, Download: true}),
 			Entry("instructor of the same department still gets no default", instructor, inA2, nil, none),
 
-			// staff: row OR own department (default download)
-			Entry("staff, other department, no row", staffA, inB1, nil, none),
-			Entry("staff, other department, download row", staffA, inB1, &domain.AccessGrant{CanDownload: true},
+			// staff: row OR a held curriculum (default download)
+			Entry("staff, other curriculum, no row", staffA, inB1, nil, none),
+			Entry("staff, other curriculum, download row", staffA, inB1, &domain.AccessGrant{CanDownload: true},
 				domain.OfferingPerms{View: true, Download: true}),
-			Entry("staff, other department, upload row", staffA, inB1, &domain.AccessGrant{CanUpload: true},
+			Entry("staff, other curriculum, upload row", staffA, inB1, &domain.AccessGrant{CanUpload: true},
 				domain.OfferingPerms{View: true, Upload: true}),
-			Entry("staff, own department, no row => default download", staffA, inA1, nil,
+			Entry("staff, held curriculum, no row => default download", staffA, inA1, nil,
 				domain.OfferingPerms{View: true, Download: true, IsDefault: true}),
-			Entry("staff, own department, upload-only row => upload + default download", staffA, inA1,
+			Entry("staff, held curriculum, upload-only row => upload + default download", staffA, inA1,
 				&domain.AccessGrant{CanUpload: true},
 				domain.OfferingPerms{View: true, Upload: true, Download: true, IsDefault: true}),
-			Entry("staff, own department, download row => explicit, not default", staffA, inA1,
+			Entry("staff, held curriculum, download row => explicit, not default", staffA, inA1,
 				&domain.AccessGrant{CanDownload: true},
 				domain.OfferingPerms{View: true, Download: true}),
-			Entry("staff, own department, both row => explicit", staffA, inA1,
+			Entry("staff, held curriculum, both row => explicit", staffA, inA1,
 				&domain.AccessGrant{CanUpload: true, CanDownload: true},
 				domain.OfferingPerms{View: true, Upload: true, Download: true}),
-			Entry("staff without a department gets no default", staffNoDep, inA1, nil, none),
+			Entry("staff in the department but sibling curriculum gets no default", staffA, inA2, nil, none),
+			Entry("staff without curricula gets no default", staffNoDep, inA1, nil, none),
 		)
 
 		It("never grants manage to non-admin roles", func() {

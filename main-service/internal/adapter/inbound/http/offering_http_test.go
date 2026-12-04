@@ -156,7 +156,7 @@ var _ = Describe("courses module over HTTP", func() {
 			off := &domain.Offering{ID: uuid.New(), Curriculum: domain.Ref{ID: curID}, Department: domain.Ref{ID: uuid.New(), Code: "MATH-CS"}}
 			offerings.EXPECT().GetByID(gomock.Any(), off.ID).Return(off, nil)
 			access.EXPECT().List(gomock.Any(), off.ID).Return(nil, nil)
-			access.EXPECT().ListDefaultStaff(gomock.Any(), off.ID, off.Department.ID).Return(nil, nil)
+			access.EXPECT().ListDefaultStaff(gomock.Any(), off.ID, off.Curriculum.ID).Return(nil, nil)
 			w := do("GET", "/api/v1/offerings/"+off.ID.String()+"/access", "", nil, asAdmin())
 			Expect(w.Code).To(Equal(http.StatusOK))
 			Expect(w.Body.String()).To(MatchJSON(`{"items":[]}`))

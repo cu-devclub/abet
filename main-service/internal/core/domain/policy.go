@@ -158,7 +158,7 @@ type AccessGrant struct {
 // OfferingPerms is the effective permission set of an actor on one offering.
 type OfferingPerms struct {
 	View, Upload, Download, Manage bool
-	// IsDefault is true when download is granted only by the staff-department default (A3).
+	// IsDefault is true when download is granted only by the staff-curriculum default (T19).
 	IsDefault bool
 }
 
@@ -173,7 +173,7 @@ func (a *Actor) OfferingPermissions(o OfferingScope, grant *AccessGrant) Offerin
 		p.Upload = grant.CanUpload
 		p.Download = grant.CanDownload
 	}
-	if a.Role == RoleStaff && a.DepartmentID != nil && *a.DepartmentID == o.DepartmentID && !p.Download {
+	if a.Role == RoleStaff && slices.Contains(a.CurriculumIDs, o.CurriculumID) && !p.Download {
 		p.Download = true
 		p.IsDefault = true
 	}

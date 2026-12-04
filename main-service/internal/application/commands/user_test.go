@@ -62,12 +62,12 @@ var _ = Describe("user commands", func() {
 			})
 		}
 
-		It("super_admin creates an instructor, lower-casing the e-mail and auto-filling the department", func() {
+		It("super_admin creates a staff user, lower-casing the e-mail and auto-filling the department", func() {
 			expectCurr(currA, deptA)
 			expectDept(deptA)
 			users.EXPECT().Create(ctx, gomock.Any()).DoAndReturn(func(_ context.Context, u *domain.User) error {
 				Expect(u.Email).To(Equal("new@chula.ac.th"))
-				Expect(u.Role).To(Equal(domain.RoleInstructor))
+				Expect(u.Role).To(Equal(domain.RoleStaff))
 				Expect(*u.DepartmentID).To(Equal(deptA))
 				Expect(u.Curricula).To(HaveLen(1))
 				Expect(u.Curricula[0].ID).To(Equal(currA))
@@ -75,7 +75,7 @@ var _ = Describe("user commands", func() {
 				return nil
 			})
 			stored()
-			_, err := h.Execute(ctx, superActor, port.CreateUserInput{Email: " New@Chula.ac.th", Role: domain.RoleInstructor, CurriculumIDs: []uuid.UUID{currA}})
+			_, err := h.Execute(ctx, superActor, port.CreateUserInput{Email: " New@Chula.ac.th", Role: domain.RoleStaff, CurriculumIDs: []uuid.UUID{currA}})
 			Expect(err).NotTo(HaveOccurred())
 		})
 
@@ -161,6 +161,14 @@ var _ = Describe("user commands", func() {
 		It("rejects admin_scope for a non-admin role", func() {
 			_, err := h.Execute(ctx, superActor, port.CreateUserInput{Email: "x@chula.ac.th", Role: domain.RoleStaff, AdminScope: &port.AdminScopeInput{}})
 			Expect(err).To(MatchError(domain.ErrInvalidInput))
+		})
+
+		It("rejects curricula for a non-staff role with 400", func() {
+			for _, r := range []domain.Role{domain.RoleInstructor, domain.RoleAdmin} {
+				_, err := h.Execute(ctx, superActor, port.CreateUserInput{Email: "x@chula.ac.th", Role: r, CurriculumIDs: []uuid.UUID{currA}})
+				Expect(err).To(MatchError(domain.ErrInvalidInput))
+				Expect(err.Error()).To(ContainSubstring("only staff can be assigned curricula"))
+			}
 		})
 
 		It("rejects a curriculum that does not belong to the given department", func() {
@@ -260,6 +268,7 @@ var _ = Describe("user commands", func() {
 		})
 
 		It("auto-fills department from a new curriculum and drops a stale curriculum when the department changes", func() {
+			target.Role = domain.RoleStaff
 			loadTarget()
 			expectCurr(currB, deptB)
 			expectDept(deptB)
@@ -270,6 +279,25 @@ var _ = Describe("user commands", func() {
 				return nil
 			})
 			_, err := h.Execute(ctx, superActor, port.UpdateUserInput{ID: target.ID, CurriculumIDs: &[]uuid.UUID{currB}})
+			Expect(err).NotTo(HaveOccurred())
+		})
+
+		It("rejects curricula for a non-staff user with 400", func() {
+			loadTarget() // target is an instructor
+			_, err := h.Execute(ctx, superActor, port.UpdateUserInput{ID: target.ID, CurriculumIDs: &[]uuid.UUID{currA}})
+			Expect(err).To(MatchError(domain.ErrInvalidInput))
+		})
+
+		It("drops the curricula when a staff user becomes an instructor", func() {
+			target.Role = domain.RoleStaff
+			target.Curricula = []domain.Ref{{ID: currA}}
+			loadTarget()
+			expectDept(deptA)
+			users.EXPECT().Update(ctx, gomock.Any()).DoAndReturn(func(_ context.Context, u *domain.User) error {
+				Expect(u.Curricula).To(BeEmpty())
+				return nil
+			})
+			_, err := h.Execute(ctx, superActor, port.UpdateUserInput{ID: target.ID, Role: ptr(domain.RoleInstructor)})
 			Expect(err).NotTo(HaveOccurred())
 		})
 

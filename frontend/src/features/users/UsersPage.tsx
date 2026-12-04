@@ -48,13 +48,18 @@ export function UsersPage() {
   const { departmentId } = orgFilters
   const sort = useSort<UserSortField>('name')
   const [search, setSearch] = useState('')
-  const [roles, setRoles] = useState<Role[]>([])
+  // Default role filter: Super Admin starts on admins and staff, admin on staff only.
+  const [roles, setRoles] = useState<Role[]>(() => (me.data?.user.role === 'super_admin' ? ['admin', 'staff'] : ['staff']))
   const [editing, setEditing] = useState<Editing>(null)
 
   const query = search.trim().toLowerCase()
   const rows = useMemo(() => {
     const filtered = (users.data ?? []).filter(
-      (u) => u.department?.id === departmentId && (roles.length === 0 || roles.includes(u.role)) && (!query || matches(u, query)),
+      // Users without a department (e.g. Super Admins) show under every department.
+      (u) =>
+        (!u.department || u.department.id === departmentId) &&
+        (roles.length === 0 || roles.includes(u.role)) &&
+        (!query || matches(u, query)),
     )
     return sortRows(filtered, (u) => sortValue(u, sort.field), sort.direction)
   }, [users.data, departmentId, roles, query, sort.field, sort.direction])

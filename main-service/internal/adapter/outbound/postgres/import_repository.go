@@ -117,7 +117,7 @@ func executeImportPlan(ctx context.Context, q *sqlc.Queries, p port.ApplyImportP
 				DepartmentID: uuid.NullUUID{UUID: p.Curriculum.DepartmentID, Valid: true},
 				CreatedAt:    now, UpdatedAt: now,
 			})
-			if err == nil {
+			if err == nil && u.Role == domain.RoleStaff { // only staff hold curricula (T19)
 				err = q.InsertUserCurriculum(ctx, sqlc.InsertUserCurriculumParams{UserID: id, CurriculumID: p.Curriculum.ID})
 			}
 			if err != nil {
@@ -127,6 +127,9 @@ func executeImportPlan(ctx context.Context, q *sqlc.Queries, p port.ApplyImportP
 		case domain.UserRaiseRole:
 			if _, err := q.UpdateUserRole(ctx, sqlc.UpdateUserRoleParams{ID: userIDs[u.Email], Role: string(u.Role), UpdatedAt: now}); err != nil {
 				return mapErr("raise user role", err)
+			}
+			if err := q.DeleteUserCurricula(ctx, userIDs[u.Email]); err != nil { // raised to instructor: no curricula (T19)
+				return mapErr("drop user curricula", err)
 			}
 		}
 	}

@@ -40,7 +40,7 @@ var _ = Describe("submission queries", func() {
 		store = memstore.New()
 		offA.Curriculum, offA.DepartmentID = domain.Ref{ID: curA, Code: "CS"}, deptA
 		offB.Curriculum, offB.DepartmentID = domain.Ref{ID: curB, Code: "MATH"}, deptB
-		staff.DepartmentID = &deptA
+		staff.DepartmentID, staff.CurriculumIDs = &deptA, []uuid.UUID{curA}
 	})
 	AfterEach(func() { ctrl.Finish() })
 
@@ -123,7 +123,7 @@ var _ = Describe("submission queries", func() {
 			_, err = queries.NewGetPortfolioPDFHandler(repo, store).Execute(ctx, super, offA.ID)
 			Expect(err).To(MatchError(domain.ErrNotFound))
 		})
-		It("gives staff the department default download right", func() {
+		It("gives staff the curriculum default download right", func() {
 			sid := uuid.New()
 			store.Seed("portfolios/"+sid.String()+".pdf", "%PDF-1.4")
 			repo.EXPECT().GetOffering(ctx, offA.ID).Return(&offA, nil)
@@ -142,7 +142,7 @@ var _ = Describe("submission queries", func() {
 				{Offering: offB},
 			}
 			repo.EXPECT().ListPortfolioRows(ctx, staff, port.PortfolioFilter{}).Return(cands, nil)
-			// staff: department A default download on offA; explicit upload row on offB
+			// staff: curriculum A default download on offA; explicit upload row on offB
 			repo.EXPECT().Grants(ctx, staff.UserID, []uuid.UUID(nil)).Return(grants(map[uuid.UUID]domain.AccessGrant{offB.ID: {CanUpload: true}}), nil)
 			rows, err := queries.NewListPortfoliosHandler(repo).Execute(ctx, staff, port.PortfolioFilter{})
 			Expect(err).NotTo(HaveOccurred())

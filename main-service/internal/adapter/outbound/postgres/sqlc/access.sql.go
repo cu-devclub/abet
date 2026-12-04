@@ -33,13 +33,13 @@ const listDefaultStaffForOffering = `-- name: ListDefaultStaffForOffering :many
 SELECT u.id AS user_id, u.name, u.email
 FROM users u
 WHERE u.role = 'staff'
-  AND u.department_id = $1::uuid
+  AND EXISTS (SELECT 1 FROM user_curricula uc WHERE uc.user_id = u.id AND uc.curriculum_id = $1::uuid)
   AND NOT EXISTS (SELECT 1 FROM course_access a WHERE a.offering_id = $2::uuid AND a.user_id = u.id)
 ORDER BY u.email
 `
 
 type ListDefaultStaffForOfferingParams struct {
-	DepartmentID uuid.UUID `json:"department_id"`
+	CurriculumID uuid.UUID `json:"curriculum_id"`
 	OfferingID   uuid.UUID `json:"offering_id"`
 }
 
@@ -50,7 +50,7 @@ type ListDefaultStaffForOfferingRow struct {
 }
 
 func (q *Queries) ListDefaultStaffForOffering(ctx context.Context, arg ListDefaultStaffForOfferingParams) ([]ListDefaultStaffForOfferingRow, error) {
-	rows, err := q.db.Query(ctx, listDefaultStaffForOffering, arg.DepartmentID, arg.OfferingID)
+	rows, err := q.db.Query(ctx, listDefaultStaffForOffering, arg.CurriculumID, arg.OfferingID)
 	if err != nil {
 		return nil, err
 	}

@@ -25,7 +25,6 @@ ON CONFLICT (email) DO NOTHING;
 
 INSERT INTO user_curricula (user_id, curriculum_id)
   SELECT u.id, c.id FROM (VALUES
-    ('admin2@chula.ac.th','MATH-B'), ('instructor1@chula.ac.th','CS-B'), ('instructor2@chula.ac.th','MATH-B'),
     ('staff1@chula.ac.th','CS-B'), ('staff2@chula.ac.th','MATH-B')) v(email, code)
   JOIN users u ON u.email = v.email JOIN curricula c ON c.code = v.code
 ON CONFLICT DO NOTHING;

@@ -26,7 +26,7 @@ export function LoginPage() {
   const [dismissed, setDismissed] = useState(false)
   const redirect = safeRedirect((location.state as { from?: unknown } | null)?.from)
 
-  if (me.data && !errorVariant) return <Navigate to={redirect} replace />
+  if (me.data && !me.isError && !errorVariant) return <Navigate to={redirect} replace />
 
   const closeError = () => {
     setDismissed(true)

@@ -100,7 +100,7 @@ export function UserFormModal({ user, me, departments, curricula, onClose }: Use
     const common = {
       role,
       department_id: departmentId || null,
-      curriculum_ids: curriculumIds,
+      curriculum_ids: role === 'staff' ? curriculumIds : [],
     }
     try {
       if (isNew) {
@@ -193,13 +193,6 @@ export function UserFormModal({ user, me, departments, curricula, onClose }: Use
             </Field>
           </div>
 
-          <CheckList
-            legend="Curricula"
-            items={visibleCurricula.map((c) => ({ id: c.id, label: `${c.code} — ${c.name}` }))}
-            selected={curriculumIds}
-            onToggle={(id) => setCurriculumIds((prev) => toggled(prev, id))}
-          />
-
           <Field
             label="Role"
             hint={
@@ -210,7 +203,15 @@ export function UserFormModal({ user, me, departments, curricula, onClose }: Use
                   : undefined
             }
           >
-            <NativeSelect value={role} onChange={(e) => setRole(e.target.value as Role)} disabled={isSelf}>
+            <NativeSelect
+              value={role}
+              onChange={(e) => {
+                const next = e.target.value as Role
+                setRole(next)
+                if (next !== 'staff') setCurriculumIds([])
+              }}
+              disabled={isSelf}
+            >
               {roleOptions.map((r) => (
                 <option key={r.value} value={r.value}>
                   {r.label}
@@ -218,6 +219,18 @@ export function UserFormModal({ user, me, departments, curricula, onClose }: Use
               ))}
             </NativeSelect>
           </Field>
+
+          {role === 'staff' && (
+            <div className="space-y-1">
+              <CheckList
+                legend="Curriculum access (download)"
+                items={visibleCurricula.map((c) => ({ id: c.id, label: `${c.code} — ${c.name}` }))}
+                selected={curriculumIds}
+                onToggle={(id) => setCurriculumIds((prev) => toggled(prev, id))}
+              />
+              <p className="text-xs text-gray-400">Staff can download every course portfolio in the selected curricula.</p>
+            </div>
+          )}
 
           {showScope && (
             <div className="space-y-2">

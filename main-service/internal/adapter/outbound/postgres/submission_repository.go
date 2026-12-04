@@ -301,11 +301,11 @@ func (r *SubmissionRepository) ListPortfolioRows(ctx context.Context, actor *dom
 		DepartmentID:  nullUUID(f.DepartmentID),
 		CurriculumID:  nullUUID(f.CurriculumID),
 	}
-	if p.CurriculumIds == nil || actor.Role != domain.RoleAdmin {
-		p.CurriculumIds = []uuid.UUID{}
-	}
 	if actor.Role == domain.RoleStaff {
-		p.StaffDepartmentID = nullUUID(actor.DepartmentID)
+		p.CurriculumIds = actor.CurriculumIDs // staff curricula = default download permission (T19)
+	}
+	if p.CurriculumIds == nil || (actor.Role != domain.RoleAdmin && actor.Role != domain.RoleStaff) {
+		p.CurriculumIds = []uuid.UUID{}
 	}
 	if f.AcademicYear != nil {
 		v := int32(*f.AcademicYear)

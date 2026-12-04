@@ -110,11 +110,11 @@ func (h *ListAccessHandler) Execute(ctx context.Context, actor *domain.Actor, of
 		}
 		out = append(out, e)
 	}
-	defaults, err := h.access.ListDefaultStaff(ctx, offeringID, off.Department.ID)
+	defaults, err := h.access.ListDefaultStaff(ctx, offeringID, off.Curriculum.ID)
 	if err != nil {
 		return nil, err
 	}
-	reason := domain.DefaultAccessReason(off.Department.Code)
+	reason := domain.DefaultAccessReason(off.Curriculum.Code)
 	for _, s := range defaults {
 		r := reason
 		out = append(out, domain.AccessEntry{

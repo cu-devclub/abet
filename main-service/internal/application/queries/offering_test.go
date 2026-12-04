@@ -103,7 +103,7 @@ var _ = Describe("offering queries", func() {
 			sup := domain.AccessEntry{UserID: uuid.New(), Email: "s@chula.ac.th", Role: domain.RoleSuperAdmin, CanDownload: true, Source: "manual"}
 			access.EXPECT().List(ctx, off.ID).Return([]domain.AccessEntry{inst, adm, sup}, nil)
 			staffID := uuid.New()
-			access.EXPECT().ListDefaultStaff(ctx, off.ID, off.Department.ID).Return([]port.DefaultStaff{{UserID: staffID, Name: "Sam", Email: "sam@chula.ac.th"}}, nil)
+			access.EXPECT().ListDefaultStaff(ctx, off.ID, off.Curriculum.ID).Return([]port.DefaultStaff{{UserID: staffID, Name: "Sam", Email: "sam@chula.ac.th"}}, nil)
 
 			items, err := queries.NewListAccessHandler(repo, access).Execute(ctx, admin, off.ID)
 			Expect(err).NotTo(HaveOccurred())
@@ -116,7 +116,7 @@ var _ = Describe("offering queries", func() {
 			Expect(def.Role).To(Equal(domain.RoleStaff))
 			Expect(def.CanDownload).To(BeTrue())
 			Expect(def.CanUpload).To(BeFalse())
-			Expect(*def.DefaultReason).To(Equal("Staff in department MATH-CS (default download)"))
+			Expect(*def.DefaultReason).To(Equal("Staff with curriculum "+off.Curriculum.Code+" access (default download)"))
 		})
 
 		It("is forbidden for admins out of scope and staff; 404 for an unknown offering", func() {

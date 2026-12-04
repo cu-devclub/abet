@@ -84,6 +84,6 @@ type AccessEntry struct {
 }
 
 // DefaultAccessReason is the explanation shown for the staff default (A3).
-func DefaultAccessReason(departmentCode string) string {
-	return fmt.Sprintf("Staff in department %s (default download)", departmentCode)
+func DefaultAccessReason(curriculumCode string) string {
+	return fmt.Sprintf("Staff with curriculum %s access (default download)", curriculumCode)
 }

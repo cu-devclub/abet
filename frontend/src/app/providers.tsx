@@ -13,7 +13,8 @@ function QueryProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     setUnauthorizedHandler(() => {
-      void queryClient.invalidateQueries({ queryKey: ME_KEY })
+      // Drop the cached user: an invalidated query keeps stale data, which makes LoginPage bounce back (redirect loop).
+      queryClient.removeQueries({ queryKey: ME_KEY })
       if (!window.location.pathname.startsWith('/login')) {
         void router.navigate('/login', { state: { from: window.location.pathname + window.location.search } })
       }

@@ -9,7 +9,7 @@ ORDER BY u.role DESC, u.email;
 SELECT u.id AS user_id, u.name, u.email
 FROM users u
 WHERE u.role = 'staff'
-  AND u.department_id = sqlc.arg('department_id')::uuid
+  AND EXISTS (SELECT 1 FROM user_curricula uc WHERE uc.user_id = u.id AND uc.curriculum_id = sqlc.arg('curriculum_id')::uuid)
   AND NOT EXISTS (SELECT 1 FROM course_access a WHERE a.offering_id = sqlc.arg('offering_id')::uuid AND a.user_id = u.id)
 ORDER BY u.email;
 

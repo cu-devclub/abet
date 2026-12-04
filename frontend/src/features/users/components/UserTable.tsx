@@ -45,7 +45,7 @@ export function UserTable({ users, sort, roles, onRolesChange, viewerIsAdmin, on
           <SortableTh label="Name" field="name" sort={sort} />
           <SortableTh label="Email" field="email" sort={sort} />
           <SortableTh label="Department" field="department" sort={sort} />
-          <SortableTh label="Curriculum" field="curriculum" sort={sort} />
+          <SortableTh label="Curriculum access" field="curriculum" sort={sort} />
           <ColumnFilterTh
             label="Role"
             field="role"
@@ -81,8 +81,8 @@ export function UserTable({ users, sort, roles, onRolesChange, viewerIsAdmin, on
               </div>
             </td>
             <td className="px-5 py-4 whitespace-nowrap text-sm text-gray-500">
-              <div className="max-w-[220px] truncate" title={curriculaText(user)}>
-                {curriculaText(user) || '-'}
+              <div className="max-w-[220px] truncate" title={user.role === 'staff' ? curriculaText(user) : ''}>
+                {(user.role === 'staff' && curriculaText(user)) || '-'}
               </div>
             </td>
             <td className="px-5 py-4 whitespace-nowrap text-sm">

@@ -37,8 +37,8 @@ func (r *AccessRepository) List(ctx context.Context, offeringID uuid.UUID) ([]do
 	return out, nil
 }
 
-func (r *AccessRepository) ListDefaultStaff(ctx context.Context, offeringID, departmentID uuid.UUID) ([]port.DefaultStaff, error) {
-	rows, err := r.store.q.ListDefaultStaffForOffering(ctx, sqlc.ListDefaultStaffForOfferingParams{DepartmentID: departmentID, OfferingID: offeringID})
+func (r *AccessRepository) ListDefaultStaff(ctx context.Context, offeringID, curriculumID uuid.UUID) ([]port.DefaultStaff, error) {
+	rows, err := r.store.q.ListDefaultStaffForOffering(ctx, sqlc.ListDefaultStaffForOfferingParams{CurriculumID: curriculumID, OfferingID: offeringID})
 	if err != nil {
 		return nil, mapErr("list default staff", err)
 	}
