@@ -225,6 +225,28 @@ var _ = Describe("metadata.xlsx", func() {
 			Expect(errs(grading(crit, row{"A"}, row{"F"}, row{}, row{"Norm-referenced grading", "Yes"}))).To(BeEmpty())
 			Expect(errs(grading(crit, row{"A"}, row{}, row{"Norm-referenced grading", "Yes / No"}, row{}, crit, row{"S", float64(70)}, row{"U", "Otherwise"}))).To(BeEmpty())
 		})
+		It("rejects two or more methods and names the cells", func() {
+			su := []row{{}, crit, {"S", float64(70)}, {"U", "Otherwise"}}
+			issues := errs(grading(append([]row{crit, {"A", float64(80)}, {"F", "Otherwise"}}, su...)...))
+			Expect(codes(issues)).To(ConsistOf("GRADING_MULTIPLE"))
+			Expect(issues[0].Location).To(Equal("grading!B6"))
+			Expect(issues[0].Title).To(ContainSubstring("only one grading method"))
+			Expect(codes(errs(grading(crit, row{"A", float64(80)}, row{}, row{"Norm-referenced grading", "Yes"})))).To(ConsistOf("GRADING_MULTIPLE"))
+			Expect(codes(errs(grading(crit, row{"A"}, row{}, row{"Norm-referenced grading", "Yes"}, row{}, crit, row{"S", float64(70)})))).To(ConsistOf("GRADING_MULTIPLE"))
+		})
+		It("reads the optional remarks row without treating it as a grade", func() {
+			Expect(errs(grading(crit, row{"A"}, row{}, row{"Norm-referenced grading", "Yes"}, row{}, crit, row{"S"}, row{"U"}, row{},
+				row{"Remarks on assessment  (if any)", "A needs at least 80"}))).To(BeEmpty())
+			Expect(errs(grading(crit, row{"A"}, row{}, crit, row{"S", float64(70)}, row{"U", "Otherwise"}, row{},
+				row{"Remarks on assessment (if any)", "free text"}, row{}, row{}, row{"\u0e27\u0e34\u0e18\u0e35\u0e01\u0e23\u0e2d\u0e01\u0e02\u0e49\u0e2d\u0e21\u0e39\u0e25: "}))).To(BeEmpty())
+			// no gap before the remarks row: still not a grade
+			Expect(errs(grading(crit, row{"A"}, row{}, crit, row{"S", float64(70)}, row{"U", "Otherwise"},
+				row{"Remarks on assessment (if any)", "free text"}))).To(BeEmpty())
+		})
+		It("does not count a remark alone as a method", func() {
+			Expect(codes(errs(grading(crit, row{"A"}, row{}, row{"Norm-referenced grading"}, row{}, crit, row{"S"}, row{},
+				row{"Remarks on assessment (if any)", "text"})))).To(ConsistOf("GRADING_EMPTY"))
+		})
 		It("requires at least one method", func() {
 			issues := errs(grading(crit, row{"A"}, row{"F"}, row{}, row{"Norm-referenced grading", "Yes / No"}))
 			Expect(codes(issues)).To(ConsistOf("GRADING_EMPTY"))

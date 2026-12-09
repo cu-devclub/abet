@@ -19,7 +19,7 @@ const TPL = `${MAIN_API}/config/course-template`
 const tag = `T12${Date.now().toString(36).toUpperCase()}`
 const mail = `t12-instr-${tag.toLowerCase()}@chula.ac.th`
 const PKG = join(REPO_ROOT, 'portfolio-service', 'templates', 'instructor-package')
-const CORE = '90-grades/instructor_course_grading_template.csv'
+const CORE = 'course-id-course-name/01-meta/metadata.xlsx'
 
 function session(email: string): string {
   const out = compose(['exec', '-T', 'auth-service', 'go', 'run', './cmd/devsession', email]).trim()
@@ -28,14 +28,31 @@ function session(email: string): string {
   return m[1]
 }
 function superEmail(): string {
-  const out = compose(['exec', '-T', 'postgres', 'sh', '-c',
-    `PGPASSWORD="$POSTGRES_PASSWORD" psql -At -U "$POSTGRES_USER" -d "$MAIN_DB_NAME" -c "select email from users where role='super_admin' order by created_at limit 1"`])
+  const out = compose([
+    'exec',
+    '-T',
+    'postgres',
+    'sh',
+    '-c',
+    `PGPASSWORD="$POSTGRES_PASSWORD" psql -At -U "$POSTGRES_USER" -d "$MAIN_DB_NAME" -c "select email from users where role='super_admin' order by created_at limit 1"`,
+  ])
   const email = out.trim().split('\n')[0]
   if (!email) throw new Error('no super_admin in the dev DB')
   return email
 }
 const cookieState = (value: string) => ({
-  cookies: [{ name: 'abet_session', value, domain: new URL(BASE_URL).hostname, path: '/', expires: Math.floor(Date.now() / 1000) + 3600, httpOnly: true, secure: false, sameSite: 'Lax' as const }],
+  cookies: [
+    {
+      name: 'abet_session',
+      value,
+      domain: new URL(BASE_URL).hostname,
+      path: '/',
+      expires: Math.floor(Date.now() / 1000) + 3600,
+      httpOnly: true,
+      secure: false,
+      sameSite: 'Lax' as const,
+    },
+  ],
   origins: [],
 })
 
@@ -84,8 +101,14 @@ test.beforeAll(async () => {
   sup = await request.newContext({ baseURL: BASE_URL, storageState: cookieState(superSession) })
   try {
     dept = await json(await sup.post(`${MAIN_API}/departments`, { data: { code: tag, name: `T12 Dept ${tag}` } }), 201)
-    curr = await json(await sup.post(`${MAIN_API}/curricula`, { data: { code: tag, name: `T12 Curr ${tag}`, department_id: dept!.id } }), 201)
-    const u = await json(await sup.post(`${MAIN_API}/users`, { data: { email: mail, role: 'instructor', department_id: dept!.id, curriculum_id: curr!.id } }), 201)
+    curr = await json(
+      await sup.post(`${MAIN_API}/curricula`, { data: { code: tag, name: `T12 Curr ${tag}`, department_id: dept!.id } }),
+      201,
+    )
+    const u = await json(
+      await sup.post(`${MAIN_API}/users`, { data: { email: mail, role: 'instructor', department_id: dept!.id } }),
+      201,
+    )
     userId = u.id
     instrSession = session(mail)
     instr = await request.newContext({ baseURL: BASE_URL, storageState: cookieState(instrSession) })
@@ -145,7 +168,9 @@ test('permissions and validation through :8000', async () => {
   expect((await (await sup.get(TPL)).json()).source).toBe('default')
 })
 
-test('UI: nav → Default → errors → upload → Custom → instructor download equal, no nav, /config blocked → restore', async ({ browser }) => {
+test('UI: nav → Default → errors → upload → Custom → instructor download equal, no nav, /config blocked → restore', async ({
+  browser,
+}) => {
   const zip = await buildZip()
   const sctx = await browser.newContext({ storageState: cookieState(superSession) })
   const page = await sctx.newPage()
@@ -159,11 +184,15 @@ test('UI: nav → Default → errors → upload → Custom → instructor downlo
   await shot(page, '01-default')
 
   // zip missing a core CSV → error naming the file, still Default
-  await page.getByLabel('Template zip file').setInputFiles({ name: 'bad.zip', mimeType: 'application/zip', buffer: await buildZip({ skip: CORE }) })
+  await page
+    .getByLabel('Template zip file')
+    .setInputFiles({ name: 'bad.zip', mimeType: 'application/zip', buffer: await buildZip({ skip: CORE }) })
   await expect(page.getByText(CORE, { exact: false })).toBeVisible()
   await expect(card.getByText('Default', { exact: true })).toBeVisible()
   await shot(page, '02-error-missing-csv')
-  await page.getByLabel('Template zip file').setInputFiles({ name: 'notzip.txt', mimeType: 'text/plain', buffer: Buffer.from('x') })
+  await page
+    .getByLabel('Template zip file')
+    .setInputFiles({ name: 'notzip.txt', mimeType: 'text/plain', buffer: Buffer.from('x') })
   await expect(page.getByText('The template must be a .zip file.')).toBeVisible()
 
   // valid upload → Custom + uploader
@@ -179,7 +208,10 @@ test('UI: nav → Default → errors → upload → Custom → instructor downlo
   const nav = ip.getByRole('navigation', { name: 'Main' })
   await expect(nav.getByRole('link', { name: 'Course Portfolios' })).toBeVisible()
   await expect(nav.getByRole('link', { name: 'System Config' })).toHaveCount(0)
-  const [dl] = await Promise.all([ip.waitForEvent('download'), ip.getByRole('button', { name: 'Download Template' }).click()])
+  const [dl] = await Promise.all([
+    ip.waitForEvent('download'),
+    ip.getByRole('button', { name: 'Download folder template' }).click(),
+  ])
   expect(dl.suggestedFilename()).toBe('course-template.zip')
   expect(readFileSync((await dl.path())!).equals(zip)).toBe(true)
   await ip.goto('/config')

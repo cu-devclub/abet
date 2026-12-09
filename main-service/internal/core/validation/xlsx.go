@@ -358,20 +358,32 @@ func (v *validator) checkAssessment(s *sheet) {
 	}
 }
 
+// checkGrading enforces "exactly one grading method": the A-F block, the norm-referenced "Yes" or the S/U block
+// (the first and second "Criteria-reference grading" headers). The optional "Remarks on assessment" row and the
+// how-to rows below the table are free text; they never count as a method or a grade.
 func (v *validator) checkGrading(s *sheet) {
-	filled, blocks, invalid := false, 0, false
+	type method struct{ name, ref string }
+	var methods []method
+	blocks, invalid := 0, false
 	for r := range s.rows {
-		switch norm(s.cell(r, 0)) {
-		case "criteriareferencegrading":
+		a := s.cell(r, 0)
+		switch key := norm(a); {
+		case key == "criteriareferencegrading":
 			blocks++
-			f, bad := v.checkGradeBlock(s, r)
-			filled = filled || f
+			ref, bad := v.checkGradeBlock(s, r)
 			invalid = invalid || bad
-		case "normreferencedgrading":
+			if ref != "" {
+				name := "criteria-reference (A-F)"
+				if blocks > 1 {
+					name = "S/U"
+				}
+				methods = append(methods, method{name, ref})
+			}
+		case key == "normreferencedgrading":
 			switch strings.ToLower(s.cell(r, 1)) {
 			case "yes":
-				filled = true
-			case "", "no", "yes / no": // "Yes / No" is the template hint
+				methods = append(methods, method{"norm-referenced", s.ref(r, 1)})
+			case "", "no", "yes / no": // "Yes / No" is the placeholder of old templates
 			default:
 				invalid = true
 				v.addErr(CodeGradingInvalid, fmt.Sprintf("%s: '%s' must be Yes or No", s.ref(r, 1), s.cell(r, 1)), s.ref(r, 1))
@@ -381,21 +393,34 @@ func (v *validator) checkGrading(s *sheet) {
 	switch {
 	case blocks == 0:
 		v.addErr(CodeGradingInvalid, fmt.Sprintf("Sheet '%s': block 'Criteria-reference grading' not found", s.name), s.name)
-	case !filled && !invalid:
+	case len(methods) > 1:
+		var parts []string
+		for _, m := range methods {
+			parts = append(parts, fmt.Sprintf("%s (%s)", m.name, m.ref))
+		}
+		v.addErr(CodeGradingMultiple, fmt.Sprintf("Sheet '%s': fill in only one grading method, found %s. Use 'Remarks on assessment' to explain a mixed rule", s.name, strings.Join(parts, " and ")), methods[1].ref)
+	case len(methods) == 0 && !invalid:
 		v.addErr(CodeGradingEmpty, fmt.Sprintf("Sheet '%s': fill in at least one grading method", s.name), s.name)
 	}
 }
 
-// checkGradeBlock validates the grade rows under a "Criteria-reference grading" header row. It reports whether any
-// threshold is filled and whether an error was found.
-func (v *validator) checkGradeBlock(s *sheet, header int) (filled, bad bool) {
+// gradingFreeText reports rows that end a grade block: the remarks row (grading!A17) and the how-to rows.
+func gradingFreeText(label string) bool {
+	return strings.HasPrefix(norm(label), "remarksonassessment") || strings.HasPrefix(strings.TrimSpace(label), "\u0e27\u0e34\u0e18\u0e35\u0e01\u0e23\u0e2d\u0e01\u0e02\u0e49\u0e2d\u0e21\u0e39\u0e25")
+}
+
+// checkGradeBlock validates the grade rows under a "Criteria-reference grading" header row. It returns the cell of
+// the first filled threshold ("" when the block is empty) and whether an error was found.
+func (v *validator) checkGradeBlock(s *sheet, header int) (filledRef string, bad bool) {
 	lastFilled := -1
-	for r := header + 1; r < len(s.rows) && s.cell(r, 0) != ""; r++ {
+	for r := header + 1; r < len(s.rows) && s.cell(r, 0) != "" && !gradingFreeText(s.cell(r, 0)); r++ {
 		th := s.cell(r, 1)
 		if th == "" {
 			continue
 		}
-		filled = true
+		if filledRef == "" {
+			filledRef = s.ref(r, 1)
+		}
 		if strings.EqualFold(th, "otherwise") {
 			lastFilled = r
 			continue
@@ -407,7 +432,7 @@ func (v *validator) checkGradeBlock(s *sheet, header int) (filled, bad bool) {
 		}
 	}
 	if lastFilled >= 0 {
-		for r := lastFilled + 1; r < len(s.rows) && s.cell(r, 0) != ""; r++ {
+		for r := lastFilled + 1; r < len(s.rows) && s.cell(r, 0) != "" && !gradingFreeText(s.cell(r, 0)); r++ {
 			if s.cell(r, 1) != "" {
 				bad = true
 				v.addErr(CodeGradingInvalid, fmt.Sprintf("%s: 'Otherwise' must be the last grade", s.ref(lastFilled, 1)), s.ref(lastFilled, 1))
@@ -415,5 +440,5 @@ func (v *validator) checkGradeBlock(s *sheet, header int) (filled, bad bool) {
 			}
 		}
 	}
-	return filled, bad
+	return filledRef, bad
 }

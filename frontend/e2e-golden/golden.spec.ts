@@ -29,7 +29,9 @@ const row = (page: Page, code: string) => page.locator('tr', { hasText: code })
 test.describe('Courses', () => {
   test('super admin, several departments', async ({ page }) => {
     const missed = await open(page, 'super', '/courses')
-    await expect(page.getByText('Introduction to Data Structures')).toBeVisible()
+    // Nothing is listed until a department and curriculum are picked.
+    await expect(page.getByText('Select a department and curriculum above')).toBeVisible()
+    await expect(page.getByText('Introduction to Data Structures')).toHaveCount(0)
     await shot(page, 'courses-super-all-departments', missed)
   })
 
@@ -85,17 +87,10 @@ test.describe('Course Portfolios', () => {
 })
 
 test.describe('Add courses modal', () => {
-  test('tab: Add one course', async ({ page }) => {
+  test('Import dialog', async ({ page }) => {
     const missed = await open(page, 'super', '/courses?dept=d1&cur=c1')
     await page.getByRole('button', { name: 'Add/Import courses' }).click()
-    await expect(page.getByRole('dialog', { name: 'Add/Import courses' })).toBeVisible()
-    await shot(page, 'modal-add-courses-single', missed)
-  })
-
-  test('tab: Import from spreadsheet', async ({ page }) => {
-    const missed = await open(page, 'super', '/courses?dept=d1&cur=c1')
-    await page.getByRole('button', { name: 'Add/Import courses' }).click()
-    await page.getByRole('tab', { name: 'Import from XLSX' }).click()
+    await expect(page.getByRole('tab')).toHaveCount(0)
     await expect(page.getByText('Download blank XLSX template')).toBeVisible()
     await shot(page, 'modal-import-from-spreadsheet', missed)
   })

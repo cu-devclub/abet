@@ -29,10 +29,21 @@ const pickMapping = (page: Page) =>
 const pickPortfolio = (page: Page) =>
   page.getByLabel('Portfolio .zip (folder)').setInputFiles(fileURLToPath(new URL('./course-folder', import.meta.url)))
 
+const badMapping = (page: Page) =>
+  page.getByLabel('Mapping file (XLSX or CSV)').setInputFiles({ name: 'mapping.txt', mimeType: 'text/plain', buffer: Buffer.from('golden') })
+const confirmImport = async (page: Page) => {
+  await pickMapping(page)
+  await page.getByRole('button', { name: 'Import courses and permissions' }).click()
+}
+const tickDept = (...codes: string[]) => async (page: Page) => {
+  for (const c of codes) await page.getByLabel(`Department ${c}`, { exact: true }).check()
+}
+
 const S = (component: string, states: string[], rest: Partial<Case> = {}): Case[] => states.map((state) => ({ component, state, ...rest }))
 
 export const CASES: Case[] = [
   // ---- components/ui
+  ...S('ActionSlot', ['in-row']),
   ...S('Alert', ['error', 'info', 'warning']),
   ...S('Badge', ['roles', 'statuses', 'clickable']),
   ...S('Button', ['variants', 'with-icon', 'disabled']),
@@ -86,8 +97,10 @@ export const CASES: Case[] = [
   { component: 'ImportMappingModal', state: 'no-curriculum', shot: 'dialog' },
   { component: 'ImportMappingModal', state: 'preview-ok', shot: 'dialog', act: pickMapping },
   { component: 'ImportMappingModal', state: 'preview-errors', shot: 'dialog', act: pickMapping },
+  { component: 'ImportMappingModal', state: 'browser-error-type', shot: 'dialog', act: badMapping },
+  { component: 'ImportMappingModal', state: 'confirm-step', shot: 'dialog', act: confirmImport },
   ...S('OfferingBanner', ['typical'], { w: 760, phone: true }),
-  ...S('OfferingFormModal', ['new', 'edit'], { shot: 'dialog' }),
+  ...S('OfferingFormModal', ['edit'], { shot: 'dialog' }),
   { component: 'OfferingTable', state: 'rows', w: 1100, phone: true },
   ...S('OfferingTable', ['selected', 'expanded', 'filtered-semester', 'empty-with-context', 'empty-no-context'], { w: 1100 }),
 
@@ -110,6 +123,30 @@ export const CASES: Case[] = [
   { component: 'UploadPortfolioModal', state: 'file-chosen', shot: 'dialog', act: pickPortfolio },
 
   // ---- features/users
+  ...S('CurriculumTree', ['empty', 'with-selection'], { w: 520 }),
+  { component: 'CurriculumTree', state: 'dept-without-curricula', w: 520 },
+  {
+    component: 'CurriculumTree',
+    state: 'all-unticked-hint',
+    w: 520,
+    act: async (page) => {
+      await page.getByLabel('Curriculum CPE-2022', { exact: true }).uncheck()
+      await page.getByLabel('Curriculum CPE-2018', { exact: true }).uncheck()
+    },
+  },
+  { component: 'CurriculumTree', state: 'filtered', w: 520, act: (page) => page.getByLabel('Curriculum access: filter').fill('electrical') },
+  { component: 'UserFormModal', state: 'new-admin-role-as-super', shot: 'dialog', act: (page) => page.getByLabel('Role', { exact: true }).selectOption('admin') },
+  { component: 'UserFormModal', state: 'new-staff-two-departments', shot: 'dialog', act: tickDept('CPE', 'EE') },
+  {
+    component: 'UserFormModal',
+    state: 'new-staff-department-changed',
+    shot: 'dialog',
+    act: async (page) => {
+      await tickDept('CPE', 'EE')(page)
+      await page.getByLabel('Department', { exact: true }).selectOption({ label: 'Civil Engineering' })
+    },
+  },
+  { component: 'UserFormModal', state: 'edit-staff-as-admin-outside-scope', shot: 'dialog' },
   ...S('UserFormModal', ['new-as-super-admin', 'edit-instructor', 'edit-admin-scope', 'new-as-admin'], { shot: 'dialog' }),
   ...S('UserTable', ['rows', 'empty', 'viewer-is-admin'], { w: 1100 }),
 

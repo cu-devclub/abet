@@ -49,9 +49,7 @@ type Actor struct {
 	DepartmentID  *uuid.UUID
 	CurriculumIDs []uuid.UUID
 
-	// ScopeDepartmentIDs are the departments an admin manages in full (admin_scopes.department_id).
-	ScopeDepartmentIDs []uuid.UUID
-	// ScopeCurriculumIDs are the curricula an admin manages: explicit ones plus every curriculum of a scoped department.
+	// ScopeCurriculumIDs are the curricula an admin manages (admin_scopes.curriculum_id; scope is curricula only).
 	ScopeCurriculumIDs []uuid.UUID
 	// ScopeCurriculumDepartmentIDs are the departments that own at least one curriculum in ScopeCurriculumIDs
 	// (needed for the "user without curriculum" scope rule in authz.md).
@@ -103,9 +101,6 @@ func (a *Actor) InScope(t UserScopeInfo) bool {
 			return true
 		}
 	}
-	if t.DepartmentID != nil && slices.Contains(a.ScopeDepartmentIDs, *t.DepartmentID) {
-		return true
-	}
 	if len(t.CurriculumIDs) == 0 && t.DepartmentID != nil && slices.Contains(a.ScopeCurriculumDepartmentIDs, *t.DepartmentID) {
 		return true
 	}
@@ -138,6 +133,22 @@ func (a *Actor) CanAssignRole(r Role) bool {
 		return r.Valid()
 	}
 	return a.isAdmin() && (r == RoleInstructor || r == RoleStaff)
+}
+
+// CanGrantCurricula: super_admin may grant any curriculum; an admin only curricula inside their own scope.
+func (a *Actor) CanGrantCurricula(ids []uuid.UUID) bool {
+	if a.isSuper() {
+		return true
+	}
+	if !a.isAdmin() {
+		return false
+	}
+	for _, id := range ids {
+		if !slices.Contains(a.ScopeCurriculumIDs, id) {
+			return false
+		}
+	}
+	return true
 }
 
 // CanSetAdminScope: only super_admin may write admin_scopes.

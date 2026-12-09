@@ -8,8 +8,7 @@ import (
 
 // AdminScope lists what an admin may manage (only meaningful for role=admin).
 type AdminScope struct {
-	Departments []Ref
-	Curricula   []Ref
+	Curricula []Ref
 }
 
 // User is a pre-provisioned account.
@@ -21,7 +20,7 @@ type User struct {
 	Role         Role
 	DepartmentID *uuid.UUID
 	Department   *Ref
-	// Curricula are the user's curricula (all inside DepartmentID).
+	// Curricula are the user's curricula (may span several departments; DepartmentID is the home department).
 	Curricula []Ref
 	// AdminScope is non-nil only for role=admin.
 	AdminScope  *AdminScope

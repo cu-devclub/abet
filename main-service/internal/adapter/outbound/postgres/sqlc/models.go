@@ -11,10 +11,9 @@ import (
 )
 
 type AdminScope struct {
-	ID           uuid.UUID     `json:"id"`
-	UserID       uuid.UUID     `json:"user_id"`
-	DepartmentID uuid.NullUUID `json:"department_id"`
-	CurriculumID uuid.NullUUID `json:"curriculum_id"`
+	ID           uuid.UUID `json:"id"`
+	UserID       uuid.UUID `json:"user_id"`
+	CurriculumID uuid.UUID `json:"curriculum_id"`
 }
 
 type Course struct {

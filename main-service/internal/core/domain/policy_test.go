@@ -16,10 +16,9 @@ var (
 	currB1 = uuid.New() // belongs to deptB
 
 	superAdmin = &domain.Actor{UserID: uuid.New(), Role: domain.RoleSuperAdmin}
-	// admin scoped to the whole department A (=> curricula A1, A2)
+	// admin scoped to every curriculum of department A (A1, A2); scope is curricula only
 	adminDept = &domain.Actor{
 		UserID: uuid.New(), Role: domain.RoleAdmin,
-		ScopeDepartmentIDs:           []uuid.UUID{deptA},
 		ScopeCurriculumIDs:           []uuid.UUID{currA1, currA2},
 		ScopeCurriculumDepartmentIDs: []uuid.UUID{deptA},
 	}
@@ -81,7 +80,7 @@ var _ = Describe("Actor policy", func() {
 			Entry("super sees a user with no placement", superAdmin, domain.UserScopeInfo{Role: domain.RoleStaff}, true),
 			Entry("admin(dept A): user with curriculum in scope", adminDept,
 				domain.UserScopeInfo{Role: domain.RoleInstructor, CurriculumIDs: []uuid.UUID{currA1}, DepartmentID: &deptA}, true),
-			Entry("admin(dept A): user with department in ScopeDepts", adminDept,
+			Entry("admin(dept A): dept-only user whose dept owns a scoped curriculum (rule 3)", adminDept,
 				domain.UserScopeInfo{Role: domain.RoleStaff, DepartmentID: &deptA}, true),
 			Entry("admin(dept A): user of another department", adminDept,
 				domain.UserScopeInfo{Role: domain.RoleStaff, DepartmentID: &deptB, CurriculumIDs: []uuid.UUID{currB1}}, false),
@@ -118,6 +117,18 @@ var _ = Describe("Actor policy", func() {
 				domain.UserScopeInfo{Role: domain.RoleInstructor, DepartmentID: &deptB}, false),
 			Entry("instructor manages nobody", instructor, domain.UserScopeInfo{Role: domain.RoleStaff, DepartmentID: &deptA}, false),
 			Entry("staff manages nobody", staffA, domain.UserScopeInfo{Role: domain.RoleStaff, DepartmentID: &deptA}, false),
+		)
+
+		DescribeTable("CanGrantCurricula",
+			func(a *domain.Actor, ids []uuid.UUID, want bool) {
+				Expect(a.CanGrantCurricula(ids)).To(Equal(want))
+			},
+			Entry("super: any curricula, several departments", superAdmin, []uuid.UUID{currA1, currB1}, true),
+			Entry("admin: curricula inside scope", adminDept, []uuid.UUID{currA1, currA2}, true),
+			Entry("admin: one curriculum outside scope", adminDept, []uuid.UUID{currA1, currB1}, false),
+			Entry("admin: nothing to grant", adminCurr, []uuid.UUID{}, true),
+			Entry("admin(curr A1): sibling curriculum", adminCurr, []uuid.UUID{currA2}, false),
+			Entry("instructor: never", instructor, []uuid.UUID{currA1}, false),
 		)
 
 		DescribeTable("CanAssignRole",

@@ -20,7 +20,7 @@ import { OfferingTable, type OfferingSortField } from './components/OfferingTabl
 import type { AccessEntry, Offering } from './types'
 
 type Dialog =
-  | { kind: 'form'; offering: Offering | null }
+  | { kind: 'form'; offering: Offering }
   | { kind: 'import' }
   | { kind: 'delete'; offerings: Offering[] }
   | { kind: 'assign'; offering: Offering; entries: AccessEntry[] }
@@ -98,8 +98,8 @@ export function CoursesPage() {
           <div className="flex flex-wrap items-center justify-between gap-3">
             <SelectionLine filters={filters} departments={org.departments} curricula={org.curricula} />
             <div className="flex flex-wrap items-center gap-3">
-              <span className="text-xs text-gray-500">Add a course individually or import multiple courses using a XLSX.</span>
-              <Button icon={Plus} onClick={() => setDialog({ kind: 'form', offering: null })} disabled={year === undefined || org.isLoading}>
+              <span className="text-xs text-gray-500">Import the courses and permissions from an XLSX file.</span>
+              <Button icon={Plus} onClick={() => setDialog({ kind: 'import' })} disabled={year === undefined || org.isLoading}>
                 Add/Import courses
               </Button>
             </div>
@@ -144,7 +144,7 @@ export function CoursesPage() {
 
       {dialog?.kind === 'form' && year !== undefined && (
         <OfferingFormModal
-          key={dialog.offering?.id ?? 'new'}
+          key={dialog.offering.id}
           offering={dialog.offering}
           departments={org.departments}
           curricula={org.curricula}
@@ -152,11 +152,10 @@ export function CoursesPage() {
           defaults={{ departmentId, curriculumId, year, semester: filters.semesters.length === 1 ? filters.semesters[0] : null }}
           onClose={closeDialog}
           onDelete={(offering) => setDialog({ kind: 'delete', offerings: [offering] })}
-          onSwitchToImport={() => setDialog({ kind: 'import' })}
         />
       )}
       {dialog?.kind === 'import' && year !== undefined && (
-        <ImportMappingModal curriculum={curriculum} year={year} onClose={closeDialog} onSwitchToSingle={() => setDialog({ kind: 'form', offering: null })} />
+        <ImportMappingModal curriculum={curriculum} year={year} onClose={closeDialog} />
       )}
       {dialog?.kind === 'delete' && (
         <ConfirmDeleteModal

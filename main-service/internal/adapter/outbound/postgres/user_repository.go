@@ -175,13 +175,6 @@ func (r *UserRepository) LoadActor(ctx context.Context, id uuid.UUID) (*domain.A
 	if a.Role != domain.RoleAdmin {
 		return a, nil
 	}
-	depts, err := r.store.q.ListAdminScopeDepartments(ctx, []uuid.UUID{id})
-	if err != nil {
-		return nil, mapErr("load actor scope", err)
-	}
-	for _, d := range depts {
-		a.ScopeDepartmentIDs = append(a.ScopeDepartmentIDs, d.ID)
-	}
 	curricula, err := r.store.q.ListActorScopeCurricula(ctx, id)
 	if err != nil {
 		return nil, mapErr("load actor scope", err)
@@ -205,16 +198,9 @@ func replaceScopes(ctx context.Context, q *sqlc.Queries, u *domain.User) error {
 	if u.Role != domain.RoleAdmin || u.AdminScope == nil {
 		return nil
 	}
-	for _, d := range u.AdminScope.Departments {
-		if err := q.InsertAdminScopeDepartment(ctx, sqlc.InsertAdminScopeDepartmentParams{
-			UserID: u.ID, DepartmentID: uuid.NullUUID{UUID: d.ID, Valid: true},
-		}); err != nil {
-			return err
-		}
-	}
 	for _, c := range u.AdminScope.Curricula {
 		if err := q.InsertAdminScopeCurriculum(ctx, sqlc.InsertAdminScopeCurriculumParams{
-			UserID: u.ID, CurriculumID: uuid.NullUUID{UUID: c.ID, Valid: true},
+			UserID: u.ID, CurriculumID: c.ID,
 		}); err != nil {
 			return err
 		}
@@ -269,15 +255,7 @@ func (r *UserRepository) withDetails(ctx context.Context, u *domain.User) (*doma
 func (r *UserRepository) loadScopes(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]*domain.AdminScope, error) {
 	out := make(map[uuid.UUID]*domain.AdminScope, len(ids))
 	for _, id := range ids {
-		out[id] = &domain.AdminScope{Departments: []domain.Ref{}, Curricula: []domain.Ref{}}
-	}
-	depts, err := r.store.q.ListAdminScopeDepartments(ctx, ids)
-	if err != nil {
-		return nil, mapErr("load admin scope", err)
-	}
-	for _, d := range depts {
-		s := out[d.UserID]
-		s.Departments = append(s.Departments, domain.Ref{ID: d.ID, Code: d.Code, Name: d.Name})
+		out[id] = &domain.AdminScope{Curricula: []domain.Ref{}}
 	}
 	curricula, err := r.store.q.ListAdminScopeCurricula(ctx, ids)
 	if err != nil {

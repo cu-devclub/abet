@@ -6,8 +6,8 @@ export interface Ref {
   name: string
 }
 
+/** Admin scope is curricula only (the form picks a department, then its curricula). */
 export interface AdminScope {
-  departments: Ref[]
   curricula: Ref[]
 }
 

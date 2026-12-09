@@ -67,9 +67,9 @@ test.beforeAll(async () => {
       const u = await json(await api.post(`${MAIN_API}/users`, { data: { email: EMAILS[key], ...body } }), 201)
       created.push(u.id)
     }
-    await mk('admin', { role: 'admin', admin_scope: { department_ids: [dept!.id], curriculum_ids: [] } })
-    await mk('instructor', { role: 'instructor', department_id: dept!.id, curriculum_ids: [curr!.id] })
-    await mk('staff', { role: 'staff', department_id: dept!.id })
+    await mk('admin', { role: 'admin', admin_scope: { curriculum_ids: [curr!.id] } })
+    await mk('instructor', { role: 'instructor', department_id: dept!.id })
+    await mk('staff', { role: 'staff', department_id: dept!.id, curriculum_ids: [curr!.id] })
   } catch (e) {
     await cleanup()
     throw e
@@ -133,10 +133,11 @@ test('act as admin → instructor → staff directly, then Back to Super Admin',
   expect(me.user.email).toBe(EMAILS.admin)
   expect(me.act_as.available).toBe(true)
   expect(me.act_as.real_user.role).toBe('super_admin')
-  expect(me.user.admin_scope.departments.map((d: { id: string }) => d.id)).toEqual([dept!.id])
+  expect(me.user.admin_scope.curricula.map((c: { id: string }) => c.id)).toEqual([curr!.id])
   await shot(page, '02-banner-as-admin')
 
   await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Users Management' }).click()
+  await page.getByRole('button', { name: 'Clear all' }).click() // default role filter hides instructors
   await expect(page.getByRole('row', { name: rx(EMAILS.instructor) })).toBeVisible()
   await expect(page.getByRole('row', { name: rx(EMAILS.staff) })).toBeVisible()
   const users = await json(await page.request.get(`${MAIN_API}/users`), 200)

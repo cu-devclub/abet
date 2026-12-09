@@ -50,7 +50,6 @@ type OptionalID struct {
 
 // AdminScopeInput is the full replacement set of an admin's scope.
 type AdminScopeInput struct {
-	DepartmentIDs []uuid.UUID
 	CurriculumIDs []uuid.UUID
 }
 

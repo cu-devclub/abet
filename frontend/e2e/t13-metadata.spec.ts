@@ -12,7 +12,7 @@ import { makePdf, pdfPages, pdfText } from './pdf.ts'
 // T13: metadata.xlsx package (D30/D30a). Real builds through RabbitMQ. All data is temporary and removed in afterAll;
 // institution settings and the custom template are restored to what they were before.
 const SHOTS = process.env.T13_SHOTS
-const TPL_DIR = process.env.T13_TEMPLATE_DIR ?? 'C:/Users/sittha/Desktop/course-template'
+const TPL_DIR = process.env.T13_TEMPLATE_DIR ?? join(REPO_ROOT, 'portfolio-service', 'templates', 'instructor-package')
 const TOP = 'course-id-course-name'
 const COURSE = '2301266'
 const INST = `${MAIN_API}/config/institution`
@@ -242,7 +242,7 @@ test('screenshot: issues modal for a bad xlsx', async ({ browser }) => {
   expect((await submit(id, await pkg({ xlsx: variants.sum90 }))).status()).toBe(201)
   await page.goto('/portfolios?year=2029')
   await page.getByRole('button', { name: 'View Processing Errors' }).first().click()
-  await expect(page.getByRole('dialog', { name: 'Processing & Validation Errors' })).toBeVisible()
+  await expect(page.getByRole('dialog', { name: 'Problems found in the course package' })).toBeVisible()
   await page.screenshot({ path: `${SHOTS}/02-issues-bad-xlsx.png` })
   await ctx.close()
 })

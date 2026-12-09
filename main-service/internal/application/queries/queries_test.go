@@ -27,7 +27,7 @@ var _ = Describe("queries", func() {
 		super = &domain.Actor{UserID: uuid.New(), Role: domain.RoleSuperAdmin}
 		admin = &domain.Actor{
 			UserID: uuid.New(), Role: domain.RoleAdmin,
-			ScopeDepartmentIDs: []uuid.UUID{deptA}, ScopeCurriculumIDs: []uuid.UUID{currA},
+			ScopeCurriculumIDs:           []uuid.UUID{currA},
 			ScopeCurriculumDepartmentIDs: []uuid.UUID{deptA},
 		}
 		staff      = &domain.Actor{UserID: uuid.New(), Role: domain.RoleStaff}

@@ -134,18 +134,80 @@ def test_assessment_must_be_integer(tmp_path):
     assert "assessment!B2" in errors_of(make(tmp_path, assessment=rows))
 
 
-def test_grading_blocks(tmp_path):
-    grading = GRADING + [(None, None), ("Criteria-reference grading", ">= Threshold"), ("S", 70.0), ("U", "Otherwise")]
-    m = parse_metadata(make(tmp_path, grading=grading))
-    assert m.su == [("S", ">= 70"), ("U", "Otherwise")] and m.norm_referenced is False
+SU_BLOCK = [("Criteria-reference grading", ">= Threshold"), ("S", 70.0), ("U", "Otherwise")]
+CRIT_BLOCK = [("Criteria-reference grading", ">= Threshold"), ("A", 85.0), ("B", 70.0), ("F", "Otherwise")]
+EMPTY_SU = [("Criteria-reference grading", ">= Threshold"), ("S", None), ("U", None)]
+REMARK = ("Remarks on assessment (if any)", "A requires at least 80. Below 40 is F. \u0e17\u0e14\u0e2a\u0e2d\u0e1a & 50%")
+HOWTO = [("\u0e27\u0e34\u0e18\u0e35\u0e01\u0e23\u0e2d\u0e01\u0e02\u0e49\u0e2d\u0e21\u0e39\u0e25: ", None), (None, "(x) fill rows 2-8")]
+
+
+def sheet_grading(crit=None, norm=None, su=None, tail=()):
+    """One sheet in the shipped layout: criteria rows 1-9, norm row 11, S/U rows 13-15, remarks row 17."""
+    rows = list(crit or [("Criteria-reference grading", ">= Threshold")] + [(g, None) for g in ("A", "B+", "B", "C+", "C", "D+", "D")] + [("F", None)])
+    rows += [(None, None), ("Norm-referenced grading", norm), (None, None)]
+    rows += list(su or EMPTY_SU)
+    return rows + list(tail)
+
+
+def test_grading_single_method_ok(tmp_path):
+    m = parse_metadata(make(tmp_path, grading=sheet_grading(crit=CRIT_BLOCK)))
+    assert m.criteria and not m.norm_referenced and not m.su and m.grading_remarks == ""
+    m = parse_metadata(make(tmp_path, grading=sheet_grading(su=SU_BLOCK)))
+    assert m.su == [("S", ">= 70"), ("U", "Otherwise")] and not m.criteria
     tex = build_grading_tex(m)
-    assert ">= 85" in tex and ">= 70" in tex and "Otherwise" in tex
+    assert ">= 70" in tex and "Otherwise" in tex and "Remarks" not in tex
+
+
+def test_grading_old_yes_no_placeholder_still_ok(tmp_path):
+    m = parse_metadata(make(tmp_path, grading=sheet_grading(crit=CRIT_BLOCK, norm="Yes / No")))
+    assert m.criteria and not m.norm_referenced
+
+
+@pytest.mark.parametrize("kw", [
+    dict(crit=CRIT_BLOCK, norm="Yes"),
+    dict(crit=CRIT_BLOCK, su=SU_BLOCK),
+    dict(norm="Yes", su=SU_BLOCK),
+    dict(crit=CRIT_BLOCK, norm="Yes", su=SU_BLOCK),
+])
+def test_grading_two_methods_error(tmp_path, kw):
+    assert "fill in only one grading method" in errors_of(make(tmp_path, grading=sheet_grading(**kw)))
+
+
+def test_grading_remark_is_parsed_and_printed(tmp_path):
+    m = parse_metadata(make(tmp_path, grading=sheet_grading(norm="Yes", tail=[(None, None), REMARK])))
+    assert m.norm_referenced and m.grading_remarks == REMARK[1]
+    tex = build_grading_tex(m)
+    assert "Remarks" in tex and "A requires at least 80" in tex and r"\&" in tex and r"50\%" in tex
+
+
+def test_grading_remark_not_read_as_threshold_after_su(tmp_path):
+    m = parse_metadata(make(tmp_path, grading=sheet_grading(su=SU_BLOCK, tail=[(None, None), REMARK])))
+    assert m.su == [("S", ">= 70"), ("U", "Otherwise")] and m.grading_remarks == REMARK[1]
+
+
+def test_grading_remark_label_variants(tmp_path):
+    label = "Remarks on assessment  (if any)"  # double space, as in the example file
+    m = parse_metadata(make(tmp_path, grading=sheet_grading(norm="yes", tail=[(label, "r")])))
+    assert m.grading_remarks == "r"
+
+
+def test_grading_remark_only_is_error(tmp_path):
+    assert "at least one grading method" in errors_of(make(tmp_path, grading=sheet_grading(tail=[(None, None), REMARK])))
+
+
+def test_grading_howto_rows_ignored(tmp_path):
+    m = parse_metadata(make(tmp_path, grading=sheet_grading(su=SU_BLOCK, tail=[(None, None), REMARK, (None, None), (None, None)] + HOWTO)))
+    assert m.su and m.grading_remarks == REMARK[1]
 
 
 def test_grading_norm_only(tmp_path):
     grading = [("Criteria-reference grading", ">= Threshold"), ("A", None), ("Norm-referenced grading", "Yes")]
     m = parse_metadata(make(tmp_path, grading=grading))
     assert m.norm_referenced and m.criteria == []
+
+
+def test_grading_norm_invalid_value(tmp_path):
+    assert "is not allowed" in errors_of(make(tmp_path, grading=sheet_grading(norm="maybe")))
 
 
 def test_grading_nothing_filled(tmp_path):

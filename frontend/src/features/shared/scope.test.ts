@@ -17,14 +17,20 @@ describe('scopeOrg', () => {
     expect(result.curricula).toHaveLength(4)
   })
 
-  it('includes all curricula of scoped departments', () => {
-    const result = scopeOrg({ departments: [ref('d1')], curricula: [] }, departments, curricula)
+  it('lists only the scoped curricula, not their siblings', () => {
+    const result = scopeOrg({ curricula: [ref('c1')] }, departments, curricula)
     expect(result.departments.map((d) => d.id)).toEqual(['d1'])
-    expect(result.curricula.map((c) => c.id)).toEqual(['c1', 'c2'])
+    expect(result.curricula.map((c) => c.id)).toEqual(['c1'])
+  })
+
+  it('spans several departments', () => {
+    const result = scopeOrg({ curricula: [ref('c1'), ref('c2'), ref('c4')] }, departments, curricula)
+    expect(result.departments.map((d) => d.id)).toEqual(['d1', 'd3'])
+    expect(result.curricula.map((c) => c.id)).toEqual(['c1', 'c2', 'c4'])
   })
 
   it('exposes the parent department of a scoped curriculum', () => {
-    const result = scopeOrg({ departments: [], curricula: [ref('c3')] }, departments, curricula)
+    const result = scopeOrg({ curricula: [ref('c3')] }, departments, curricula)
     expect(result.departments.map((d) => d.id)).toEqual(['d2'])
     expect(result.curricula.map((c) => c.id)).toEqual(['c3'])
   })

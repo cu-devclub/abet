@@ -29,9 +29,10 @@ INSERT INTO user_curricula (user_id, curriculum_id)
   JOIN users u ON u.email = v.email JOIN curricula c ON c.code = v.code
 ON CONFLICT DO NOTHING;
 
--- admin1: whole CS department; admin2: only curriculum MATH-B
-INSERT INTO admin_scopes (user_id, department_id)
-  SELECT u.id, d.id FROM users u, departments d WHERE u.email='admin1@chula.ac.th' AND d.code='CS'
+-- admin1: every curriculum of the CS department (scope is curricula only); admin2: only curriculum MATH-B
+INSERT INTO admin_scopes (user_id, curriculum_id)
+  SELECT u.id, c.id FROM users u, curricula c JOIN departments d ON d.id = c.department_id
+  WHERE u.email='admin1@chula.ac.th' AND d.code='CS'
 ON CONFLICT DO NOTHING;
 INSERT INTO admin_scopes (user_id, curriculum_id)
   SELECT u.id, c.id FROM users u, curricula c WHERE u.email='admin2@chula.ac.th' AND c.code='MATH-B'

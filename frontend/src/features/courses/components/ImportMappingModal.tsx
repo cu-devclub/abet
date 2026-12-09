@@ -4,7 +4,6 @@ import { Alert } from '../../../components/ui/Alert'
 import { Button } from '../../../components/ui/Button'
 import { FileDropzone } from '../../../components/ui/FileDropzone'
 import { Modal } from '../../../components/ui/Modal'
-import { Tabs } from '../../../components/ui/Tabs'
 import { useToast } from '../../../components/ui/useToast'
 import { errorText } from '../../../app/queryClient'
 import { cn } from '../../../lib/cn'
@@ -13,11 +12,9 @@ import { ApiError } from '../../../lib/http'
 import { useAppConfig } from '../../config/api'
 import { useDownloadTemplate } from '../../portfolios/api'
 import type { Curriculum } from '../../curricula/types'
-import { ADD_COURSE_TABS } from '../addCourseTabs'
 import { useApplyImport, usePreviewImport } from '../api'
 import { ACCESS_ACTION_LABELS, COURSE_ACTION_LABELS, isImportPlan, summaryItems, USER_ACTION_LABELS } from '../importPlan'
 import type { ImportPlan } from '../types'
-
 
 const TONES = {
   green: 'bg-emerald-50 text-emerald-800 border-emerald-200',
@@ -39,7 +36,16 @@ const ACTION_TONES: Record<string, string> = {
 }
 
 function ActionChip({ action, label }: { action: string; label: string }) {
-  return <span className={cn('inline-block px-2 py-0.5 rounded-full border text-[10px] font-semibold whitespace-nowrap', ACTION_TONES[action])}>{label}</span>
+  return (
+    <span
+      className={cn(
+        'inline-block px-2 py-0.5 rounded-full border text-[10px] font-semibold whitespace-nowrap',
+        ACTION_TONES[action],
+      )}
+    >
+      {label}
+    </span>
+  )
 }
 
 function PlanSection({ title, count, children }: { title: string; count: number; children: ReactNode }) {
@@ -74,7 +80,8 @@ function PlanView({ plan }: { plan: ImportPlan }) {
       {plan.errors.length > 0 && (
         <Alert>
           <p className="font-semibold mb-1">
-            {plan.errors.length} error{plan.errors.length === 1 ? '' : 's'} found — fix the file and choose it again. Nothing will be applied until the file is valid.
+            {plan.errors.length} error{plan.errors.length === 1 ? '' : 's'} found — fix the file and choose it again. Nothing will
+            be applied until the file is valid.
           </p>
           <ul className="list-disc list-inside text-xs space-y-0.5 max-h-32 overflow-y-auto">
             {plan.errors.map((err, index) => (
@@ -169,10 +176,9 @@ interface ImportMappingModalProps {
   curriculum: Curriculum | null
   year: number
   onClose: () => void
-  onSwitchToSingle: () => void
 }
 
-export function ImportMappingModal({ curriculum, year, onClose, onSwitchToSingle }: ImportMappingModalProps) {
+export function ImportMappingModal({ curriculum, year, onClose }: ImportMappingModalProps) {
   const toast = useToast()
   const preview = usePreviewImport()
   const limits = useAppConfig()
@@ -181,6 +187,7 @@ export function ImportMappingModal({ curriculum, year, onClose, onSwitchToSingle
   const [file, setFile] = useState<File | null>(null)
   const [plan, setPlan] = useState<ImportPlan | null>(null)
   const [error, setError] = useState('')
+  const [confirming, setConfirming] = useState(false)
 
   const request = (f: File) => (curriculum ? { file: f, curriculumId: curriculum.id, academicYear: year } : null)
 
@@ -196,6 +203,7 @@ export function ImportMappingModal({ curriculum, year, onClose, onSwitchToSingle
     if (!picked || !req) return
     setPlan(null)
     setError('')
+    setConfirming(false)
     if (!/\.(xlsx|csv)$/i.test(picked.name)) {
       setError('Please choose an .xlsx or .csv file.')
       return
@@ -212,6 +220,7 @@ export function ImportMappingModal({ curriculum, year, onClose, onSwitchToSingle
     setFile(null)
     setPlan(null)
     setError('')
+    setConfirming(false)
   }
 
   const applyPlan = () => {
@@ -223,7 +232,10 @@ export function ImportMappingModal({ curriculum, year, onClose, onSwitchToSingle
         toast.success('Courses and permissions imported.')
         onClose()
       },
-      onError: handleFailure,
+      onError: (e) => {
+        setConfirming(false)
+        handleFailure(e)
+      },
     })
   }
 
@@ -237,27 +249,32 @@ export function ImportMappingModal({ curriculum, year, onClose, onSwitchToSingle
       maxWidth="max-w-4xl"
       footer={
         <>
-          <Button variant="secondary" onClick={onClose}>
-            Cancel
+          <Button variant="secondary" onClick={confirming ? () => setConfirming(false) : onClose} disabled={apply.isPending}>
+            {confirming ? 'Go back' : 'Cancel'}
           </Button>
-          <Button onClick={applyPlan} disabled={!canApply} loading={apply.isPending}>
-            Import courses and permissions
-          </Button>
+          {confirming ? (
+            <Button variant="danger" onClick={applyPlan} loading={apply.isPending}>
+              Yes, apply import
+            </Button>
+          ) : (
+            <Button onClick={() => setConfirming(true)} disabled={!canApply}>
+              Import courses and permissions
+            </Button>
+          )}
         </>
       }
     >
       <div className="space-y-4">
-        <Tabs
-          label="Creation method"
-          tabs={ADD_COURSE_TABS}
-          active="csv"
-          onChange={(tab) => {
-            if (tab === 'single') onSwitchToSingle()
-          }}
-        />
+        {curriculum && (
+          <p className="rounded-lg border border-indigo-100 bg-indigo-50/60 px-3 py-2 text-xs text-indigo-900">
+            Importing into {curriculum.name} · {year}. Courses not in the file will not be accessible.
+          </p>
+        )}
 
         {!curriculum && (
-          <Alert variant="warning">Select a curriculum first. Choose it in the bar at the top of the Course Management page, then open this dialog again.</Alert>
+          <Alert variant="warning">
+            Select a curriculum first. Choose it in the bar at the top of the Course Management page, then open this dialog again.
+          </Alert>
         )}
 
         {error && <Alert>{error}</Alert>}
@@ -320,6 +337,22 @@ export function ImportMappingModal({ curriculum, year, onClose, onSwitchToSingle
         </div>
 
         {preview.isPending && <p className="text-sm text-gray-500">Checking the file…</p>}
+        {confirming && plan && (
+          <Alert variant="warning">
+            <p className="font-semibold mb-1">This import changes existing data and cannot be undone.</p>
+            <ul className="list-disc list-inside text-xs space-y-0.5">
+              <li>{plan.summary.courses_delete} course(s) not in the file will be deleted.</li>
+              <li>
+                {plan.summary.courses_kept_with_uploads} course(s) not in the file have uploads: they are kept but all access is
+                removed.
+              </li>
+              <li>
+                Access on the courses in the file is set to match the file exactly, including access assigned by hand (
+                {plan.summary.access_remove} removed).
+              </li>
+            </ul>
+          </Alert>
+        )}
         {plan && <PlanView plan={plan} />}
       </div>
     </Modal>

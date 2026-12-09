@@ -2,6 +2,7 @@ package dto
 
 import (
 	"encoding/json"
+	"fmt"
 
 	"github.com/google/uuid"
 
@@ -31,8 +32,10 @@ func (o *OptionalUUID) UnmarshalJSON(b []byte) error {
 
 func (o OptionalUUID) toPort() port.OptionalID { return port.OptionalID{Set: o.Set, Value: o.Value} }
 
+// AdminScopeRequest: admin scope is curricula only. department_ids is no longer accepted (a non-empty list is a 400);
+// an empty list is tolerated so older clients that always send department_ids: [] keep working.
 type AdminScopeRequest struct {
-	DepartmentIDs []uuid.UUID `json:"department_ids"`
+	DepartmentIDs []uuid.UUID `json:"department_ids,omitempty"`
 	CurriculumIDs []uuid.UUID `json:"curriculum_ids"`
 }
 
@@ -40,7 +43,14 @@ func (r *AdminScopeRequest) toInput() *port.AdminScopeInput {
 	if r == nil {
 		return nil
 	}
-	return &port.AdminScopeInput{DepartmentIDs: r.DepartmentIDs, CurriculumIDs: r.CurriculumIDs}
+	return &port.AdminScopeInput{CurriculumIDs: r.CurriculumIDs}
+}
+
+func (r *AdminScopeRequest) check() error {
+	if r != nil && len(r.DepartmentIDs) > 0 {
+		return fmt.Errorf("%w: admin_scope.department_ids is no longer supported; send curriculum_ids", domain.ErrInvalidInput)
+	}
+	return nil
 }
 
 type CreateUserRequest struct {
@@ -51,7 +61,12 @@ type CreateUserRequest struct {
 	AdminScope    *AdminScopeRequest `json:"admin_scope"`
 }
 
-func (r CreateUserRequest) Validate() error { return Validate(r) }
+func (r CreateUserRequest) Validate() error {
+	if err := r.AdminScope.check(); err != nil {
+		return err
+	}
+	return Validate(r)
+}
 
 func (r CreateUserRequest) ToInput() port.CreateUserInput {
 	return port.CreateUserInput{
@@ -68,7 +83,12 @@ type UpdateUserRequest struct {
 	AdminScope    *AdminScopeRequest `json:"admin_scope"`
 }
 
-func (r UpdateUserRequest) Validate() error { return Validate(r) }
+func (r UpdateUserRequest) Validate() error {
+	if err := r.AdminScope.check(); err != nil {
+		return err
+	}
+	return Validate(r)
+}
 
 func (r UpdateUserRequest) ToInput(id uuid.UUID) port.UpdateUserInput {
 	in := port.UpdateUserInput{
@@ -83,8 +103,7 @@ func (r UpdateUserRequest) ToInput(id uuid.UUID) port.UpdateUserInput {
 }
 
 type AdminScopeResponse struct {
-	Departments []RefResponse `json:"departments"`
-	Curricula   []RefResponse `json:"curricula"`
+	Curricula []RefResponse `json:"curricula"`
 }
 
 type UserResponse struct {
@@ -113,11 +132,8 @@ func UserFromDomain(u *domain.User, caller *domain.Actor) UserResponse {
 		CreatedAt:   FormatTime(u.CreatedAt), UpdatedAt: FormatTime(u.UpdatedAt),
 	}
 	if u.Role == domain.RoleAdmin {
-		scope := &AdminScopeResponse{Departments: []RefResponse{}, Curricula: []RefResponse{}}
+		scope := &AdminScopeResponse{Curricula: []RefResponse{}}
 		if u.AdminScope != nil {
-			for _, d := range u.AdminScope.Departments {
-				scope.Departments = append(scope.Departments, RefFromDomain(d))
-			}
 			for _, c := range u.AdminScope.Curricula {
 				scope.Curricula = append(scope.Curricula, RefFromDomain(c))
 			}

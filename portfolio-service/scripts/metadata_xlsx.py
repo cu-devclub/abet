@@ -37,6 +37,7 @@ class Metadata:
     criteria: list[tuple[str, str]] = field(default_factory=list)  # letter grades: (grade, ">= 85" | "Otherwise")
     norm_referenced: bool = False
     su: list[tuple[str, str]] = field(default_factory=list)  # S/U block
+    grading_remarks: str = ""  # optional "Remarks on assessment" text (grading!B17)
 
 
 def _key(text: object) -> str:
@@ -243,6 +244,7 @@ def parse_metadata(path: Path) -> Metadata:
     criteria: list[tuple[str, str]] = []
     su: list[tuple[str, str]] = []
     norm = False
+    remarks = ""
     ws = sheet("grading")
     if ws is not None:
         blocks: list[list[tuple[int, str, object]]] = []
@@ -251,7 +253,12 @@ def parse_metadata(path: Path) -> Metadata:
             r = r + [None] * 2
             a, b = _text(r[0]), r[1]
             ak = _key(a)
-            if ak == "criteriareferencegrading":
+            if a.startswith("วิธีกรอกข้อมูล"):  # how-to block of the template: never a grade
+                current = None
+            elif ak.startswith("remarksonassessment"):  # optional free text, any method
+                current = None
+                remarks = _text(b)
+            elif ak == "criteriareferencegrading":
                 current = []
                 blocks.append(current)
             elif ak == "normreferencedgrading":
@@ -289,12 +296,15 @@ def parse_metadata(path: Path) -> Metadata:
             parsed.append(rows_out)
         criteria = parsed[0] if parsed else []
         su = parsed[1] if len(parsed) > 1 else []
-        if not (criteria or norm or su) and not any("threshold must" in e for e in errors):
+        methods = sum(1 for m in (criteria, norm, su) if m)
+        if methods > 1:
+            errors.append("Sheet 'grading': fill in only one grading method (criteria-reference, norm-referenced or S/U); use 'Remarks on assessment' to explain a mixed rule")
+        elif methods == 0 and not any("threshold must" in e or "is not allowed" in e for e in errors):
             errors.append("Sheet 'grading': fill at least one grading method (criteria-reference, norm-referenced or S/U)")
 
     if errors:
         raise MetadataError(errors)
-    return Metadata(info, clos, so_numbers, instructors, topics, schedule, materials, assessment, criteria, norm, su)
+    return Metadata(info, clos, so_numbers, instructors, topics, schedule, materials, assessment, criteria, norm, su, remarks)
 
 
 # ----------------------------------------------------------------------------- course info + LaTeX
@@ -498,6 +508,14 @@ def build_grading_tex(meta: Metadata) -> str:
     if meta.su:
         lines += [r"\bigskip", r"{\large\bfseries S/U grading\par}\medskip", r"\setlength{\tabcolsep}{8pt}"]
         lines += _threshold_table(meta.su)
+    if meta.grading_remarks:
+        lines += [
+            r"\bigskip",
+            r"{\large\bfseries Remarks\par}\smallskip",
+            r"\begin{minipage}{0.7\textwidth}\raggedright",
+            tex_escape(meta.grading_remarks),
+            r"\end{minipage}\par",
+        ]
     lines += [r"\vfill", r"\end{center}", ""]
     return "\n".join(lines)
 

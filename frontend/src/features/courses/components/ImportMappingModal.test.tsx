@@ -20,7 +20,7 @@ function setup() {
     'GET /templates/course-instructor-mapping-example.xlsx': {},
   })
   vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: vi.fn(() => 'blob:x'), revokeObjectURL: vi.fn() }))
-  renderApp(<ImportMappingModal curriculum={curriculum} year={2026} onClose={() => {}} onSwitchToSingle={() => {}} />)
+  renderApp(<ImportMappingModal curriculum={curriculum} year={2026} onClose={() => {}} />)
   const input = screen.getByLabelText('Mapping file (XLSX or CSV)') as HTMLInputElement
   return { api, input }
 }
@@ -53,5 +53,15 @@ describe('ImportMappingModal templates', () => {
     const { api } = setup()
     await userEvent.setup().click(screen.getByRole('button', { name: label }))
     await waitFor(() => expect(api.calls.some((c) => c.key === `GET ${path}`)).toBe(true))
+  })
+})
+
+describe('ImportMappingModal import-only dialog', () => {
+  it('has no tabs and states the target curriculum and year', () => {
+    setup()
+    expect(screen.queryByRole('tab')).not.toBeInTheDocument()
+    expect(
+      screen.getByText(/Importing into Computer Science · 2026\. Courses not in the file will not be accessible\./),
+    ).toBeInTheDocument()
   })
 })

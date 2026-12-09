@@ -50,15 +50,6 @@ function useInvalidateOfferings() {
     ])
 }
 
-export function useCreateOffering() {
-  const invalidate = useInvalidateOfferings()
-  return useMutation({
-    mutationFn: (input: OfferingInput) => apiPost<Offering>('/offerings', input),
-    onSuccess: invalidate,
-    meta: { inlineError: true },
-  })
-}
-
 export function useUpdateOffering() {
   const invalidate = useInvalidateOfferings()
   return useMutation({

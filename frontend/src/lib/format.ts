@@ -55,3 +55,8 @@ export function elapsedText(iso: string, now: number = Date.now()): string {
   const rest = minutes % 60
   return rest ? `${Math.floor(minutes / 60)} h ${rest} min` : `${Math.floor(minutes / 60)} h`
 }
+
+/** Long file names: first 14 chars + "…" + last 12 (keeps the extension visible). The full name belongs in `title`. */
+export function middleEllipsis(name: string, head = 14, tail = 12): string {
+  return name.length > head + tail + 1 ? `${name.slice(0, head)}…${name.slice(-tail)}` : name
+}

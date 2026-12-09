@@ -1,10 +1,11 @@
 import { CheckCircle2, Download, Eye, FileText, Trash2, UploadCloud } from 'lucide-react'
+import { ActionSlot } from '../../../components/ui/ActionSlot'
 import { Checkbox } from '../../../components/ui/Checkbox'
 import { EmptyState } from '../../../components/ui/EmptyState'
 import { IconButton } from '../../../components/ui/IconButton'
 import { SortableTh, TableCard, Th } from '../../../components/ui/Table'
 import { cn } from '../../../lib/cn'
-import { formatDateTime } from '../../../lib/format'
+import { formatDateTime, middleEllipsis } from '../../../lib/format'
 import type { SortState } from '../../../lib/useSort'
 import type { Curriculum } from '../../curricula/types'
 
@@ -22,7 +23,17 @@ interface CoverTableProps {
   onRemove: (curriculum: Curriculum) => void
 }
 
-export function CoverTable({ curricula, sort, selected, onToggle, onToggleAll, onPreview, onDownload, onUpload, onRemove }: CoverTableProps) {
+export function CoverTable({
+  curricula,
+  sort,
+  selected,
+  onToggle,
+  onToggleAll,
+  onPreview,
+  onDownload,
+  onUpload,
+  onRemove,
+}: CoverTableProps) {
   const allSelected = selected.length === curricula.length && curricula.length > 0
 
   return (
@@ -34,8 +45,8 @@ export function CoverTable({ curricula, sort, selected, onToggle, onToggleAll, o
           </Th>
           <SortableTh label="Department" field="department" sort={sort} />
           <SortableTh label="Curriculum" field="name" sort={sort} />
-          <SortableTh label="Updated Time" field="time" sort={sort} />
           <SortableTh label="Cover PDF" field="cover" sort={sort} />
+          <SortableTh label="Updated Time" field="time" sort={sort} />
           <Th align="right">Actions</Th>
         </tr>
       </thead>
@@ -47,7 +58,10 @@ export function CoverTable({ curricula, sort, selected, onToggle, onToggleAll, o
             <tr
               key={curr.id}
               onClick={() => onToggle(curr.id)}
-              className={cn('hover:bg-gray-50 transition-colors cursor-pointer', isSelected && 'bg-indigo-50/40 hover:bg-indigo-50/60')}
+              className={cn(
+                'hover:bg-gray-50 transition-colors cursor-pointer',
+                isSelected && 'bg-indigo-50/40 hover:bg-indigo-50/60',
+              )}
             >
               <td className="px-4 py-4 whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
                 <Checkbox checked={isSelected} onChange={() => onToggle(curr.id)} aria-label={`Select ${curr.name}`} />
@@ -58,6 +72,20 @@ export function CoverTable({ curricula, sort, selected, onToggle, onToggleAll, o
                 </div>
               </td>
               <td className="px-5 py-4 whitespace-nowrap text-sm font-medium text-gray-900">{curr.name}</td>
+              <td className="px-5 py-4 whitespace-nowrap text-sm">
+                {cover ? (
+                  <div className="flex items-center gap-2">
+                    <div className="p-1 bg-rose-50 text-rose-600 rounded shrink-0">
+                      <FileText size={15} />
+                    </div>
+                    <span className="font-medium text-gray-900 text-xs cursor-help" title={cover.filename}>
+                      {middleEllipsis(cover.filename)}
+                    </span>
+                  </div>
+                ) : (
+                  <span className="text-gray-400 text-xs italic">No Cover</span>
+                )}
+              </td>
               <td className="px-5 py-4 whitespace-nowrap text-sm text-gray-500">
                 {cover ? (
                   <div className="flex items-center text-xs text-gray-500">
@@ -68,29 +96,31 @@ export function CoverTable({ curricula, sort, selected, onToggle, onToggleAll, o
                   '-'
                 )}
               </td>
-              <td className="px-5 py-4 whitespace-nowrap text-sm">
-                {cover ? (
-                  <div className="flex items-center gap-2">
-                    <div className="p-1 bg-rose-50 text-rose-600 rounded shrink-0">
-                      <FileText size={15} />
-                    </div>
-                    <span className="font-medium text-gray-900 text-xs cursor-help" title={cover.filename}>
-                      {cover.filename.length > 12 ? `${cover.filename.slice(0, 12)}...` : cover.filename}
-                    </span>
-                  </div>
-                ) : (
-                  <span className="text-gray-400 text-xs italic">No Cover</span>
-                )}
-              </td>
-              <td className="px-5 py-4 whitespace-nowrap text-right text-sm font-medium space-x-1.5" onClick={(e) => e.stopPropagation()}>
-                {cover && (
-                  <>
+              <td className="px-5 py-4 whitespace-nowrap text-sm font-medium" onClick={(e) => e.stopPropagation()}>
+                {/* fixed slots (preview, upload, download, remove) so each button keeps its column when another is missing */}
+                <div className="flex justify-end gap-2">
+                  {cover ? (
                     <IconButton icon={Eye} label="Preview Cover PDF" tone="gray" onClick={() => onPreview(curr)} />
+                  ) : (
+                    <ActionSlot />
+                  )}
+                  <IconButton
+                    icon={UploadCloud}
+                    label={cover ? 'Replace Cover PDF' : 'Upload Cover PDF'}
+                    tone="indigo"
+                    onClick={() => onUpload(curr)}
+                  />
+                  {cover ? (
                     <IconButton icon={Download} label="Download PDF" tone="green" onClick={() => onDownload(curr)} />
-                  </>
-                )}
-                <IconButton icon={UploadCloud} label={cover ? 'Replace Cover PDF' : 'Upload Cover PDF'} tone="indigo" onClick={() => onUpload(curr)} />
-                {cover && <IconButton icon={Trash2} label="Remove Cover" tone="red" onClick={() => onRemove(curr)} />}
+                  ) : (
+                    <ActionSlot />
+                  )}
+                  {cover ? (
+                    <IconButton icon={Trash2} label="Remove Cover" tone="red" onClick={() => onRemove(curr)} />
+                  ) : (
+                    <ActionSlot />
+                  )}
+                </div>
               </td>
             </tr>
           )

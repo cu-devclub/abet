@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
 import { apiAs, createOrg, dropOrg, json, unique, type Org } from './api.ts'
 import { MAIN_API, statePath } from './env.ts'
 
@@ -6,10 +6,19 @@ const YEAR = 2026
 const HEADER = 'course id,course name,semester,user email,user role,upload permission,download permission'
 const csv = (...rows: string[]) => Buffer.from([HEADER, ...rows].join('\n') + '\n')
 
+const coursesUrl = (org: Org) => `/courses?dept=${org.dept.id}&cur=${org.curr.id}&year=${YEAR}`
+
 async function openImport(page: Page, org: Org) {
-  await page.goto(`/courses?cur=${org.curr.id}&year=${YEAR}`)
-  await page.getByRole('button', { name: 'Add New Course' }).click()
-  await page.getByRole('dialog').getByRole('tab', { name: 'Upload CSV' }).click()
+  await page.goto(coursesUrl(org))
+  await page.getByRole('button', { name: 'Add/Import courses' }).click()
+  await expect(page.getByRole('dialog').getByText(`Importing into E2E Curr ${org.curr.code} · ${YEAR}`)).toBeVisible()
+}
+
+/** Import → confirm step (warning) → Yes, apply import. */
+async function confirmImport(dialog: Locator) {
+  await dialog.getByRole('button', { name: 'Import courses and permissions' }).click()
+  await expect(dialog.getByText('This import changes existing data and cannot be undone.')).toBeVisible()
+  await dialog.getByRole('button', { name: 'Yes, apply import' }).click()
 }
 
 async function offeringsOf(api: Awaited<ReturnType<typeof apiAs>>, org: Org) {
@@ -33,26 +42,33 @@ test.describe('super admin: courses & CSV import', () => {
     await api.dispose()
   })
 
-  test('add a single course, edit it, delete it', async ({ page }) => {
-    await page.goto(`/courses?cur=${org.curr.id}&year=${YEAR}`)
-    await page.getByRole('button', { name: 'Add New Course' }).click()
+  test('import one course, edit it (scope fields locked), delete it', async ({ page }) => {
+    await openImport(page, org)
     const dialog = page.getByRole('dialog')
-    await dialog.getByLabel('Course ID').fill(`${tag}1`)
-    await dialog.getByLabel('Course Name').fill('Single Course')
-    await dialog.getByLabel('Curriculum').selectOption({ label: `E2E Curr ${tag}` })
-    await dialog.getByRole('button', { name: 'Add Course' }).click()
+    await dialog.getByLabel('Mapping file (XLSX or CSV)').setInputFiles({
+      name: 'single.csv',
+      mimeType: 'text/csv',
+      buffer: csv(`${tag}1,Single Course,1,,,,`),
+    })
+    await expect(dialog.getByRole('row', { name: new RegExp(`Create.*${tag}1`) })).toBeVisible()
+    await confirmImport(dialog)
+    await expect(dialog).toBeHidden()
     const row = page.getByRole('row', { name: new RegExp(`${tag}1`) })
     await expect(row).toContainText('Single Course')
-    await expect(row).toContainText(/0 assigned|0 users/i) // warning chip for courses without users
+    await expect(row).toContainText('No instructors assigned') // warning chip for courses without users
 
-    await row.getByRole('button', { name: `Edit ${tag}1` }).click()
-    await page.getByRole('dialog').getByLabel('Course Name').fill('Renamed Course')
-    await page.getByRole('dialog').getByRole('button', { name: 'Save Changes' }).click()
+    await row.getByRole('button', { name: `Edit course ${tag}1` }).click()
+    const edit = page.getByRole('dialog', { name: 'Edit course' })
+    await expect(edit.getByLabel('Academic Year')).toBeDisabled()
+    await expect(edit.getByLabel('Department')).toBeDisabled()
+    await expect(edit.getByLabel('Curriculum')).toBeDisabled()
+    await edit.getByLabel('Course Name').fill('Renamed Course')
+    await edit.getByRole('button', { name: 'Save course' }).click()
     await expect(page.getByRole('row', { name: new RegExp(`${tag}1`) })).toContainText('Renamed Course')
 
-    await page.getByRole('row', { name: new RegExp(`${tag}1`) }).getByRole('button', { name: `Edit ${tag}1` }).click()
-    await page.getByRole('dialog').getByRole('button', { name: 'Delete Course' }).click()
-    await page.getByRole('dialog').filter({ hasText: 'Are you sure' }).getByRole('button', { name: 'Delete', exact: true }).click()
+    await page.getByRole('row', { name: new RegExp(`${tag}1`) }).getByRole('button', { name: `Edit course ${tag}1` }).click()
+    await page.getByRole('dialog', { name: 'Edit course' }).getByRole('button', { name: 'Delete course' }).click()
+    await page.getByRole('dialog').filter({ hasText: 'Are you sure' }).getByRole('button', { name: 'Delete course' }).click()
     await expect(page.getByRole('row', { name: new RegExp(`${tag}1`) })).toHaveCount(0)
   })
 
@@ -63,13 +79,13 @@ test.describe('super admin: courses & CSV import', () => {
       }),
       201,
     )
-    await page.goto(`/courses?cur=${org.curr.id}&year=${YEAR}`)
+    await page.goto(coursesUrl(org))
     await page.getByRole('button', { name: `Expand assigned users of ${tag}2` }).click()
-    await page.getByRole('button', { name: 'Assign New User' }).click()
+    await page.getByRole('button', { name: 'Assign instructor or staff' }).click()
     const dialog = page.getByRole('dialog')
     const instructor2 = (await json(await api.get(`${MAIN_API}/users?search=instructor2@chula.ac.th`), 200)).items[0]
-    await dialog.getByLabel('Select Instructor or Staff Member').selectOption({ value: instructor2.id })
-    await dialog.getByRole('button', { name: 'Assign', exact: true }).click()
+    await dialog.getByLabel('User to assign').selectOption({ value: instructor2.id })
+    await dialog.getByRole('button', { name: 'Assign user' }).click()
     await expect(dialog).toBeHidden()
     const explicit = async () =>
       (await json(await api.get(`${MAIN_API}/offerings/${created.id}/access`), 200)).items.filter((a: { is_default: boolean }) => !a.is_default)
@@ -77,35 +93,35 @@ test.describe('super admin: courses & CSV import', () => {
 
     await page.getByRole('button', { name: 'Edit access of instructor2@chula.ac.th' }).click()
     await page.getByRole('dialog').getByLabel('Download', { exact: true }).check()
-    await page.getByRole('dialog').getByRole('button', { name: 'Save Changes' }).click()
+    await page.getByRole('dialog').getByRole('button', { name: 'Save permission' }).click()
     await expect.poll(async () => (await explicit())[0]?.can_upload).toBe(false)
 
     await page.getByRole('button', { name: 'Edit access of instructor2@chula.ac.th' }).click()
-    await page.getByRole('dialog').getByRole('button', { name: 'Remove Access' }).click()
+    await page.getByRole('dialog').getByRole('button', { name: 'Remove user from course' }).click()
     await expect.poll(async () => (await explicit()).length).toBe(0)
     await api.delete(`${MAIN_API}/offerings/${created.id}`)
   })
 
-  test('CSV with errors: preview lists row errors and Apply stays disabled', async ({ page }) => {
+  test('CSV with errors: preview lists row errors and Import stays disabled', async ({ page }) => {
     await openImport(page, org)
     const dialog = page.getByRole('dialog')
-    await dialog.getByLabel('Mapping CSV', { exact: true }).setInputFiles({
+    await dialog.getByLabel('Mapping file (XLSX or CSV)').setInputFiles({
       name: 'bad.csv',
       mimeType: 'text/csv',
       buffer: csv(`${tag}X,Bad Semester,9,person@chula.ac.th,Instructor,Yes,No`, `${tag}Y,Bad Domain,1,person@gmail.com,Instructor,Yes,No`),
     })
     await expect(dialog.getByText(/errors? found/i)).toBeVisible()
     await expect(dialog.getByText(/Row 2:/)).toBeVisible()
-    await expect(dialog.getByRole('button', { name: 'Apply', exact: true })).toBeDisabled()
+    await expect(dialog.getByRole('button', { name: 'Import courses and permissions' })).toBeDisabled()
     expect(await offeringsOf(api, org)).toHaveLength(0)
   })
 
   test('header-only CSV is reported as "no data rows"', async ({ page }) => {
     await openImport(page, org)
     const dialog = page.getByRole('dialog')
-    await dialog.getByLabel('Mapping CSV', { exact: true }).setInputFiles({ name: 'empty.csv', mimeType: 'text/csv', buffer: csv() })
+    await dialog.getByLabel('Mapping file (XLSX or CSV)').setInputFiles({ name: 'empty.csv', mimeType: 'text/csv', buffer: csv() })
     await expect(dialog.getByText(/no data rows/i)).toBeVisible()
-    await expect(dialog.getByRole('button', { name: 'Apply', exact: true })).toBeDisabled()
+    await expect(dialog.getByRole('button', { name: 'Import courses and permissions' })).toBeDisabled()
   })
 
   test('import: create → (upload) → re-import shows update/create/delete/keep_has_uploads and applies', async ({ page }) => {
@@ -115,7 +131,7 @@ test.describe('super admin: courses & CSV import', () => {
     // 1. first import: three courses, a new user, a both-No user that must NOT be created
     await openImport(page, org)
     let dialog = page.getByRole('dialog')
-    await dialog.getByLabel('Mapping CSV', { exact: true }).setInputFiles({
+    await dialog.getByLabel('Mapping file (XLSX or CSV)').setInputFiles({
       name: 'one.csv',
       mimeType: 'text/csv',
       buffer: csv(
@@ -128,7 +144,7 @@ test.describe('super admin: courses & CSV import', () => {
     await expect(dialog.getByRole('row', { name: new RegExp(`Create.*${tag}A`) })).toBeVisible()
     await expect(dialog.getByText(`Users (1)`)).toBeVisible() // only newUser: the both-No user is not created
     await expect(dialog.getByRole('row').filter({ hasText: newUser }).filter({ hasText: 'Create user' })).toHaveCount(1)
-    await dialog.getByRole('button', { name: 'Apply', exact: true }).click()
+    await confirmImport(dialog)
     await expect(dialog).toBeHidden()
     const first = await offeringsOf(api, org)
     expect(first.map((o) => `${o.course_code}/${o.semester}`).sort()).toEqual([`${tag}A/1`, `${tag}B/1`, `${tag}C/1`, `${tag}D/2`])
@@ -150,7 +166,7 @@ test.describe('super admin: courses & CSV import', () => {
     // 3. second import: A renamed, E created, B omitted (has uploads), C+D omitted (deleted)
     await openImport(page, org)
     dialog = page.getByRole('dialog')
-    await dialog.getByLabel('Mapping CSV', { exact: true }).setInputFiles({
+    await dialog.getByLabel('Mapping file (XLSX or CSV)').setInputFiles({
       name: 'two.csv',
       mimeType: 'text/csv',
       buffer: csv(`${tag}A,Alpha Renamed,1,instructor1@chula.ac.th,Instructor,Yes,Yes`, `${tag}E,Epsilon,1,,,,`),
@@ -160,7 +176,7 @@ test.describe('super admin: courses & CSV import', () => {
     await expect(dialog.getByRole('row', { name: new RegExp(`Keep \\(has uploads\\).*${tag}B`) })).toBeVisible()
     await expect(dialog.getByRole('row', { name: new RegExp(`Delete.*${tag}C`) })).toBeVisible()
     await expect(dialog.getByRole('row', { name: new RegExp(`Delete.*${tag}D`) })).toBeVisible()
-    await dialog.getByRole('button', { name: 'Apply', exact: true }).click()
+    await confirmImport(dialog)
     await expect(dialog).toBeHidden()
 
     const second = await offeringsOf(api, org)
@@ -183,12 +199,12 @@ test.describe('super admin: courses & CSV import', () => {
   test('bulk delete asks for confirmation and warns about uploads', async ({ page }) => {
     const rows = await offeringsOf(api, org)
     test.skip(rows.length === 0, 'nothing to delete')
-    await page.goto(`/courses?cur=${org.curr.id}&year=${YEAR}`)
+    await page.goto(coursesUrl(org))
     await page.getByRole('checkbox', { name: 'Select all' }).check()
-    await page.getByRole('button', { name: /Delete Selected/ }).click()
+    await page.getByRole('button', { name: /Delete selected courses/ }).click()
     const dialog = page.getByRole('dialog')
     if (rows.some((r) => r.has_submissions)) await expect(dialog.getByText(/uploads?|submissions?/i).first()).toBeVisible()
-    await dialog.getByRole('button', { name: /Delete/ }).last().click()
+    await dialog.getByRole('button', { name: /^Delete \d+ courses$/ }).click()
     await expect(page.getByRole('row', { name: new RegExp(tag) })).toHaveCount(0)
   })
 })

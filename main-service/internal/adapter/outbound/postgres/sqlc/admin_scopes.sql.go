@@ -25,8 +25,8 @@ INSERT INTO admin_scopes (user_id, curriculum_id) VALUES ($1, $2) ON CONFLICT DO
 `
 
 type InsertAdminScopeCurriculumParams struct {
-	UserID       uuid.UUID     `json:"user_id"`
-	CurriculumID uuid.NullUUID `json:"curriculum_id"`
+	UserID       uuid.UUID `json:"user_id"`
+	CurriculumID uuid.UUID `json:"curriculum_id"`
 }
 
 func (q *Queries) InsertAdminScopeCurriculum(ctx context.Context, arg InsertAdminScopeCurriculumParams) error {
@@ -34,25 +34,10 @@ func (q *Queries) InsertAdminScopeCurriculum(ctx context.Context, arg InsertAdmi
 	return err
 }
 
-const insertAdminScopeDepartment = `-- name: InsertAdminScopeDepartment :exec
-INSERT INTO admin_scopes (user_id, department_id) VALUES ($1, $2) ON CONFLICT DO NOTHING
-`
-
-type InsertAdminScopeDepartmentParams struct {
-	UserID       uuid.UUID     `json:"user_id"`
-	DepartmentID uuid.NullUUID `json:"department_id"`
-}
-
-func (q *Queries) InsertAdminScopeDepartment(ctx context.Context, arg InsertAdminScopeDepartmentParams) error {
-	_, err := q.db.Exec(ctx, insertAdminScopeDepartment, arg.UserID, arg.DepartmentID)
-	return err
-}
-
 const listActorScopeCurricula = `-- name: ListActorScopeCurricula :many
 SELECT c.id, c.department_id
 FROM curricula c
-WHERE c.id IN (SELECT s.curriculum_id FROM admin_scopes s WHERE s.user_id = $1 AND s.curriculum_id IS NOT NULL)
-   OR c.department_id IN (SELECT s.department_id FROM admin_scopes s WHERE s.user_id = $1 AND s.department_id IS NOT NULL)
+WHERE c.id IN (SELECT s.curriculum_id FROM admin_scopes s WHERE s.user_id = $1)
 `
 
 type ListActorScopeCurriculaRow struct {
@@ -104,46 +89,6 @@ func (q *Queries) ListAdminScopeCurricula(ctx context.Context, dollar_1 []uuid.U
 	var items []ListAdminScopeCurriculaRow
 	for rows.Next() {
 		var i ListAdminScopeCurriculaRow
-		if err := rows.Scan(
-			&i.UserID,
-			&i.ID,
-			&i.Code,
-			&i.Name,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const listAdminScopeDepartments = `-- name: ListAdminScopeDepartments :many
-SELECT s.user_id, d.id, d.code, d.name
-FROM admin_scopes s
-JOIN departments d ON d.id = s.department_id
-WHERE s.user_id = ANY($1::uuid[])
-ORDER BY d.code
-`
-
-type ListAdminScopeDepartmentsRow struct {
-	UserID uuid.UUID `json:"user_id"`
-	ID     uuid.UUID `json:"id"`
-	Code   string    `json:"code"`
-	Name   string    `json:"name"`
-}
-
-func (q *Queries) ListAdminScopeDepartments(ctx context.Context, dollar_1 []uuid.UUID) ([]ListAdminScopeDepartmentsRow, error) {
-	rows, err := q.db.Query(ctx, listAdminScopeDepartments, dollar_1)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []ListAdminScopeDepartmentsRow
-	for rows.Next() {
-		var i ListAdminScopeDepartmentsRow
 		if err := rows.Scan(
 			&i.UserID,
 			&i.ID,

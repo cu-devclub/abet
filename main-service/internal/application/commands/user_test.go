@@ -32,7 +32,7 @@ var _ = Describe("user commands", func() {
 		// admin managing deptA (curriculum A)
 		admin = &domain.Actor{
 			UserID: uuid.New(), Email: "admin@chula.ac.th", Role: domain.RoleAdmin,
-			ScopeDepartmentIDs: []uuid.UUID{deptA}, ScopeCurriculumIDs: []uuid.UUID{currA},
+			ScopeCurriculumIDs:           []uuid.UUID{currA},
 			ScopeCurriculumDepartmentIDs: []uuid.UUID{deptA},
 		}
 	)
@@ -80,17 +80,16 @@ var _ = Describe("user commands", func() {
 		})
 
 		It("super_admin creates an admin with a scope", func() {
-			expectDept(deptA)
+			expectCurr(currA, deptA)
 			expectCurr(currB, deptB)
 			users.EXPECT().Create(ctx, gomock.Any()).DoAndReturn(func(_ context.Context, u *domain.User) error {
-				Expect(u.AdminScope.Departments).To(HaveLen(1))
-				Expect(u.AdminScope.Curricula).To(HaveLen(1))
+				Expect(u.AdminScope.Curricula).To(HaveLen(2)) // duplicates dropped
 				return nil
 			})
 			stored()
 			_, err := h.Execute(ctx, superActor, port.CreateUserInput{
 				Email: "a@chula.ac.th", Role: domain.RoleAdmin,
-				AdminScope: &port.AdminScopeInput{DepartmentIDs: []uuid.UUID{deptA, deptA}, CurriculumIDs: []uuid.UUID{currB}},
+				AdminScope: &port.AdminScopeInput{CurriculumIDs: []uuid.UUID{currA, currB, currA}},
 			})
 			Expect(err).NotTo(HaveOccurred())
 		})
@@ -171,10 +170,48 @@ var _ = Describe("user commands", func() {
 			}
 		})
 
-		It("rejects a curriculum that does not belong to the given department", func() {
+		It("super_admin gives a staff user curricula from several departments (home department kept)", func() {
 			expectCurr(currA, deptA)
-			_, err := h.Execute(ctx, superActor, port.CreateUserInput{Email: "x@chula.ac.th", Role: domain.RoleStaff, DepartmentID: &deptB, CurriculumIDs: []uuid.UUID{currA}})
-			Expect(err).To(MatchError(domain.ErrInvalidInput))
+			expectCurr(currB, deptB)
+			expectDept(deptB)
+			users.EXPECT().Create(ctx, gomock.Any()).DoAndReturn(func(_ context.Context, u *domain.User) error {
+				Expect(*u.DepartmentID).To(Equal(deptB))
+				Expect(u.Curricula).To(HaveLen(2))
+				return nil
+			})
+			stored()
+			_, err := h.Execute(ctx, superActor, port.CreateUserInput{
+				Email: "x@chula.ac.th", Role: domain.RoleStaff, DepartmentID: &deptB, CurriculumIDs: []uuid.UUID{currA, currB},
+			})
+			Expect(err).NotTo(HaveOccurred())
+		})
+
+		It("leaves the department empty when the curricula span several departments", func() {
+			expectCurr(currA, deptA)
+			expectCurr(currB, deptB)
+			users.EXPECT().Create(ctx, gomock.Any()).DoAndReturn(func(_ context.Context, u *domain.User) error {
+				Expect(u.DepartmentID).To(BeNil())
+				return nil
+			})
+			stored()
+			_, err := h.Execute(ctx, superActor, port.CreateUserInput{Email: "x@chula.ac.th", Role: domain.RoleStaff, CurriculumIDs: []uuid.UUID{currA, currB}})
+			Expect(err).NotTo(HaveOccurred())
+		})
+
+		It("admin may grant a staff user curricula inside their scope", func() {
+			expectCurr(currA, deptA)
+			expectDept(deptA)
+			users.EXPECT().Create(ctx, gomock.Any()).Return(nil)
+			stored()
+			_, err := h.Execute(ctx, admin, port.CreateUserInput{Email: "s@chula.ac.th", Role: domain.RoleStaff, DepartmentID: &deptA, CurriculumIDs: []uuid.UUID{currA}})
+			Expect(err).NotTo(HaveOccurred())
+		})
+
+		It("admin cannot grant a curriculum outside their scope (403)", func() {
+			_, err := h.Execute(ctx, admin, port.CreateUserInput{
+				Email: "s@chula.ac.th", Role: domain.RoleStaff, DepartmentID: &deptA, CurriculumIDs: []uuid.UUID{currA, currB},
+			})
+			Expect(err).To(MatchError(domain.ErrForbidden))
 		})
 
 		It("rejects an unknown curriculum, department and scope entry", func() {
@@ -186,9 +223,9 @@ var _ = Describe("user commands", func() {
 			_, err = h.Execute(ctx, superActor, port.CreateUserInput{Email: "x@chula.ac.th", Role: domain.RoleStaff, DepartmentID: &deptA})
 			Expect(err).To(MatchError(domain.ErrInvalidInput))
 
-			depts.EXPECT().GetByID(ctx, deptB).Return(nil, domain.ErrNotFound)
+			currs.EXPECT().GetByID(ctx, currB).Return(nil, domain.ErrNotFound)
 			_, err = h.Execute(ctx, superActor, port.CreateUserInput{
-				Email: "x@chula.ac.th", Role: domain.RoleAdmin, AdminScope: &port.AdminScopeInput{DepartmentIDs: []uuid.UUID{deptB}},
+				Email: "x@chula.ac.th", Role: domain.RoleAdmin, AdminScope: &port.AdminScopeInput{CurriculumIDs: []uuid.UUID{currB}},
 			})
 			Expect(err).To(MatchError(domain.ErrInvalidInput))
 		})
@@ -214,7 +251,7 @@ var _ = Describe("user commands", func() {
 
 		It("super_admin changes the role of another user and clears the scope of a demoted admin", func() {
 			target.Role = domain.RoleAdmin
-			target.AdminScope = &domain.AdminScope{Departments: []domain.Ref{{ID: deptA}}}
+			target.AdminScope = &domain.AdminScope{Curricula: []domain.Ref{{ID: currA}}}
 			loadTarget()
 			expectDept(deptA)
 			users.EXPECT().Update(ctx, gomock.Any()).DoAndReturn(func(_ context.Context, u *domain.User) error {
@@ -228,13 +265,13 @@ var _ = Describe("user commands", func() {
 
 		It("super_admin replaces the full admin scope", func() {
 			target.Role = domain.RoleAdmin
-			target.AdminScope = &domain.AdminScope{Departments: []domain.Ref{{ID: deptA}}}
+			target.AdminScope = &domain.AdminScope{Curricula: []domain.Ref{{ID: currA}}}
 			loadTarget()
 			expectDept(deptA)
 			expectCurr(currB, deptB)
 			users.EXPECT().Update(ctx, gomock.Any()).DoAndReturn(func(_ context.Context, u *domain.User) error {
-				Expect(u.AdminScope.Departments).To(BeEmpty())
 				Expect(u.AdminScope.Curricula).To(HaveLen(1))
+				Expect(u.AdminScope.Curricula[0].ID).To(Equal(currB))
 				return nil
 			})
 			_, err := h.Execute(ctx, superActor, port.UpdateUserInput{ID: target.ID, AdminScope: &port.AdminScopeInput{CurriculumIDs: []uuid.UUID{currB}}})
@@ -243,11 +280,11 @@ var _ = Describe("user commands", func() {
 
 		It("keeps the existing scope when promoting is not part of the patch", func() {
 			target.Role = domain.RoleAdmin
-			target.AdminScope = &domain.AdminScope{Departments: []domain.Ref{{ID: deptA}}}
+			target.AdminScope = &domain.AdminScope{Curricula: []domain.Ref{{ID: currA}}}
 			loadTarget()
 			expectDept(deptA)
 			users.EXPECT().Update(ctx, gomock.Any()).DoAndReturn(func(_ context.Context, u *domain.User) error {
-				Expect(u.AdminScope.Departments).To(HaveLen(1))
+				Expect(u.AdminScope.Curricula).To(HaveLen(1))
 				return nil
 			})
 			_, err := h.Execute(ctx, superActor, port.UpdateUserInput{ID: target.ID, DepartmentID: port.OptionalID{Set: true, Value: &deptA}})
@@ -267,13 +304,14 @@ var _ = Describe("user commands", func() {
 			Expect(err).To(MatchError(domain.ErrForbidden))
 		})
 
-		It("auto-fills department from a new curriculum and drops a stale curriculum when the department changes", func() {
+		It("keeps the home department when curricula change and replaces the curricula", func() {
 			target.Role = domain.RoleStaff
 			loadTarget()
 			expectCurr(currB, deptB)
+			expectDept(deptA)
 			expectDept(deptB)
 			users.EXPECT().Update(ctx, gomock.Any()).DoAndReturn(func(_ context.Context, u *domain.User) error {
-				Expect(*u.DepartmentID).To(Equal(deptB))
+				Expect(*u.DepartmentID).To(Equal(deptA)) // home department untouched
 				Expect(u.Curricula).To(HaveLen(1))
 				Expect(u.Curricula[0].ID).To(Equal(currB))
 				return nil
@@ -315,13 +353,65 @@ var _ = Describe("user commands", func() {
 			Expect(err).NotTo(HaveOccurred())
 		})
 
-		It("rejects a curriculum/department mismatch", func() {
+		It("changing the department alone does not drop the curricula", func() {
+			target.Role = domain.RoleStaff
+			target.Curricula = []domain.Ref{{ID: currA}}
+			loadTarget()
+			expectCurr(currA, deptA)
+			expectDept(deptB)
+			users.EXPECT().Update(ctx, gomock.Any()).DoAndReturn(func(_ context.Context, u *domain.User) error {
+				Expect(*u.DepartmentID).To(Equal(deptB))
+				Expect(u.Curricula).To(HaveLen(1))
+				return nil
+			})
+			_, err := h.Execute(ctx, superActor, port.UpdateUserInput{ID: target.ID, DepartmentID: port.OptionalID{Set: true, Value: &deptB}})
+			Expect(err).NotTo(HaveOccurred())
+		})
+
+		It("super_admin gives a staff user curricula from several departments", func() {
+			target.Role = domain.RoleStaff
+			loadTarget()
+			expectCurr(currA, deptA)
+			expectCurr(currB, deptB)
+			expectDept(deptA)
+			users.EXPECT().Update(ctx, gomock.Any()).DoAndReturn(func(_ context.Context, u *domain.User) error {
+				Expect(u.Curricula).To(HaveLen(2))
+				return nil
+			})
+			_, err := h.Execute(ctx, superActor, port.UpdateUserInput{ID: target.ID, CurriculumIDs: &[]uuid.UUID{currA, currB}})
+			Expect(err).NotTo(HaveOccurred())
+		})
+
+		It("admin cannot add a curriculum outside their scope to a staff user (403)", func() {
+			target.Role = domain.RoleStaff
+			target.Curricula = []domain.Ref{{ID: currA}}
+			loadTarget()
+			_, err := h.Execute(ctx, admin, port.UpdateUserInput{ID: target.ID, CurriculumIDs: &[]uuid.UUID{currA, currB}})
+			Expect(err).To(MatchError(domain.ErrForbidden))
+		})
+
+		It("admin editing a staff user keeps the curricula outside their scope", func() {
+			currC := uuid.New() // in deptA, in scope of wideAdmin
+			wideAdmin := &domain.Actor{
+				UserID: uuid.New(), Role: domain.RoleAdmin,
+				ScopeCurriculumIDs: []uuid.UUID{currA, currC}, ScopeCurriculumDepartmentIDs: []uuid.UUID{deptA},
+			}
+			target.Role = domain.RoleStaff
+			target.Curricula = []domain.Ref{{ID: currA}, {ID: currB}}
 			loadTarget()
 			expectCurr(currB, deptB)
-			_, err := h.Execute(ctx, superActor, port.UpdateUserInput{
-				ID: target.ID, DepartmentID: port.OptionalID{Set: true, Value: &deptA}, CurriculumIDs: &[]uuid.UUID{currB},
+			expectCurr(currC, deptA)
+			expectDept(deptA)
+			users.EXPECT().Update(ctx, gomock.Any()).DoAndReturn(func(_ context.Context, u *domain.User) error {
+				ids := []uuid.UUID{}
+				for _, c := range u.Curricula {
+					ids = append(ids, c.ID)
+				}
+				Expect(ids).To(ConsistOf(currC, currB)) // currA removed, currC added, out-of-scope currB kept
+				return nil
 			})
-			Expect(err).To(MatchError(domain.ErrInvalidInput))
+			_, err := h.Execute(ctx, wideAdmin, port.UpdateUserInput{ID: target.ID, CurriculumIDs: &[]uuid.UUID{currC}})
+			Expect(err).NotTo(HaveOccurred())
 		})
 
 		It("admin edits an in-scope instructor", func() {

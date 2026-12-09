@@ -301,8 +301,9 @@ paths:
       tags: [users]
       summary: Create (pre-provision) a user
       description: |
-        E-mail is lower-cased and must be in ALLOWED_EMAIL_DOMAINS. A curriculum implies its department
-        (auto-filled when department_id is null). Admins may only create instructor/staff users inside their scope
+        E-mail is lower-cased and must be in ALLOWED_EMAIL_DOMAINS. department_id is the user's home department; the
+        curricula (staff only) may span several departments and imply the department only when department_id is null and
+        all of them share one. An admin may only grant curricula inside their own scope (403 otherwise). Admins may only create instructor/staff users inside their scope
         and may not set admin_scope.
       security: [{ userHeader: [] }]
       requestBody:
@@ -330,6 +331,8 @@ paths:
       description: |
         Fields are optional; `department_id` distinguishes absent from explicit null; `curriculum_ids` replaces the whole set (absent = unchanged).
         Changing the role away from admin clears admin_scopes. Nobody may change their own role.
+        Changing department_id never touches the curricula. An admin may only add curricula inside their own scope (403
+        otherwise) and the user's existing curricula outside that scope are always kept.
       security: [{ userHeader: [] }]
       requestBody:
         required: true
@@ -1118,19 +1121,20 @@ components:
         department_id: { type: string, format: uuid }
     AdminScope:
       type: object
-      required: [departments, curricula]
+      required: [curricula]
+      description: Admin scope is curricula only (a department picked in the UI is expanded to its curricula).
       properties:
-        departments:
-          type: array
-          items: { $ref: "#/components/schemas/Ref" }
         curricula:
           type: array
           items: { $ref: "#/components/schemas/Ref" }
     AdminScopeRequest:
       type: object
+      description: department_ids is no longer supported; a non-empty list is rejected with 400 (an empty list is ignored).
       properties:
         department_ids:
           type: array
+          deprecated: true
+          maxItems: 0
           items: { type: string, format: uuid }
         curriculum_ids:
           type: array
@@ -1169,7 +1173,7 @@ components:
         email: { type: string }
         role: { $ref: "#/components/schemas/Role" }
         department_id: { type: string, format: uuid, nullable: true }
-        curriculum_ids: { type: array, items: { type: string, format: uuid }, description: All must belong to the user's department }
+        curriculum_ids: { type: array, items: { type: string, format: uuid }, description: "Staff only; may span several departments. An admin may only grant curricula inside their own scope (403 otherwise)" }
         admin_scope:
           nullable: true
           allOf:
@@ -1179,7 +1183,7 @@ components:
       properties:
         role: { $ref: "#/components/schemas/Role" }
         department_id: { type: string, format: uuid, nullable: true }
-        curriculum_ids: { type: array, items: { type: string, format: uuid }, description: Absent = unchanged; all must belong to the user's department }
+        curriculum_ids: { type: array, items: { type: string, format: uuid }, description: "Absent = unchanged. Staff only; may span several departments. An admin may only add curricula inside their own scope (403 otherwise); the user's curricula outside the admin's scope are always kept" }
         admin_scope:
           nullable: true
           allOf:

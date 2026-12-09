@@ -39,7 +39,7 @@ const me = {
   admin: {
     user: {
       ...baseUser, id: 'u-admin', email: 'admin@example.edu', name: 'Malee Admin', role: 'admin', department: D1, curricula: [C1],
-      admin_scope: { departments: [D1], curricula: [C1] },
+      admin_scope: { curricula: [C1] },
     },
     capabilities: { ...noCaps, manage_users: true, manage_courses: true, manage_covers: true },
   },

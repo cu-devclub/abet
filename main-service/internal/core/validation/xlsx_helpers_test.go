@@ -86,14 +86,16 @@ func validBook() *book {
 		row{"Assessment Type", "Percentage (Total 100%)", nil, "Note"},
 		row{"Project I", float64(20)}, row{"Project II", float64(20)}, row{"Midterm", float64(30)}, row{"Final", float64(30)})
 	b.set("grading",
-		row{"Criteria-reference grading", ">= Threshold", nil, "Note"},
+		row{"Criteria-reference grading", ">= Threshold"},
 		row{"A", float64(85)}, row{"B+", float64(80)}, row{"B", float64(75)}, row{"C+", float64(70)},
 		row{"C", float64(60)}, row{"D+", float64(55)}, row{"D", float64(50)}, row{"F", "Otherwise"},
 		row{},
-		row{"Norm-referenced grading", "Yes / No"},
+		row{"Norm-referenced grading"},
 		row{},
 		row{"Criteria-reference grading", ">= Threshold"},
-		row{"S", float64(70)}, row{"U", "Otherwise"})
+		row{"S"}, row{"U"},
+		row{},
+		row{"Remarks on assessment (if any)"})
 	return b
 }
 

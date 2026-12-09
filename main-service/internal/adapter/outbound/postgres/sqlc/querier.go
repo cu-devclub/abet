@@ -36,13 +36,11 @@ type Querier interface {
 	GetUserByID(ctx context.Context, id uuid.UUID) (GetUserByIDRow, error)
 	HasNewerGeneratedSubmission(ctx context.Context, id uuid.UUID) (bool, error)
 	InsertAdminScopeCurriculum(ctx context.Context, arg InsertAdminScopeCurriculumParams) error
-	InsertAdminScopeDepartment(ctx context.Context, arg InsertAdminScopeDepartmentParams) error
 	InsertSubmission(ctx context.Context, arg InsertSubmissionParams) error
 	InsertSubmissionIssues(ctx context.Context, arg InsertSubmissionIssuesParams) error
 	InsertUserCurriculum(ctx context.Context, arg InsertUserCurriculumParams) error
 	ListActorScopeCurricula(ctx context.Context, userID uuid.UUID) ([]ListActorScopeCurriculaRow, error)
 	ListAdminScopeCurricula(ctx context.Context, dollar_1 []uuid.UUID) ([]ListAdminScopeCurriculaRow, error)
-	ListAdminScopeDepartments(ctx context.Context, dollar_1 []uuid.UUID) ([]ListAdminScopeDepartmentsRow, error)
 	ListCurricula(ctx context.Context, departmentID uuid.NullUUID) ([]ListCurriculaRow, error)
 	ListDefaultStaffForOffering(ctx context.Context, arg ListDefaultStaffForOfferingParams) ([]ListDefaultStaffForOfferingRow, error)
 	ListDepartments(ctx context.Context) ([]ListDepartmentsRow, error)

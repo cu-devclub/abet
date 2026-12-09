@@ -12,10 +12,9 @@ export function scopeOrg(
   curricula: readonly Curriculum[],
 ): { departments: Department[]; curricula: Curriculum[] } {
   if (!scope) return { departments: [...departments], curricula: [...curricula] }
-  const scopeDepartmentIds = new Set(scope.departments.map((d) => d.id))
   const scopeCurriculumIds = new Set(scope.curricula.map((c) => c.id))
-  const allowedCurricula = curricula.filter((c) => scopeCurriculumIds.has(c.id) || scopeDepartmentIds.has(c.department.id))
-  const allowedDepartmentIds = new Set([...scopeDepartmentIds, ...allowedCurricula.map((c) => c.department.id)])
+  const allowedCurricula = curricula.filter((c) => scopeCurriculumIds.has(c.id))
+  const allowedDepartmentIds = new Set(allowedCurricula.map((c) => c.department.id))
   return {
     departments: departments.filter((d) => allowedDepartmentIds.has(d.id)),
     curricula: allowedCurricula,

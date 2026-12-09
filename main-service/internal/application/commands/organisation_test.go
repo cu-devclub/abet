@@ -165,7 +165,7 @@ var _ = Describe("curriculum commands", func() {
 		})
 
 		It("is forbidden for admins", func() {
-			admin := &domain.Actor{UserID: uuid.New(), Role: domain.RoleAdmin, ScopeDepartmentIDs: []uuid.UUID{deptID}}
+			admin := &domain.Actor{UserID: uuid.New(), Role: domain.RoleAdmin, ScopeCurriculumIDs: []uuid.UUID{uuid.New()}}
 			_, err := commands.NewCreateCurriculumHandler(repo, depts).Execute(ctx, admin, port.CreateCurriculumInput{Code: "x", Name: "x", DepartmentID: deptID})
 			Expect(err).To(MatchError(domain.ErrForbidden))
 		})

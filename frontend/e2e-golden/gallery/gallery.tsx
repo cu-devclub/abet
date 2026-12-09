@@ -17,6 +17,7 @@ import { EmptyState, TableMessageRow } from '../../src/components/ui/EmptyState'
 import { Field, NativeSelect, SmallLabel, TextInput } from '../../src/components/ui/Field'
 import { FileDropzone } from '../../src/components/ui/FileDropzone'
 import { Count, FilterToolbar } from '../../src/components/ui/FilterToolbar'
+import { ActionSlot } from '../../src/components/ui/ActionSlot'
 import { IconButton } from '../../src/components/ui/IconButton'
 import { Modal } from '../../src/components/ui/Modal'
 import { ProgressBar } from '../../src/components/ui/ProgressBar'
@@ -50,6 +51,7 @@ import { BulkDownloadBar } from '../../src/features/portfolios/components/BulkDo
 import { IssuesModal } from '../../src/features/portfolios/components/IssuesModal'
 import { PortfolioTable, type PortfolioSortField } from '../../src/features/portfolios/components/PortfolioTable'
 import { UploadPortfolioModal } from '../../src/features/portfolios/components/UploadPortfolioModal'
+import { CurriculumTree } from '../../src/features/users/components/CurriculumTree'
 import { UserFormModal } from '../../src/features/users/components/UserFormModal'
 import { UserTable, type UserSortField } from '../../src/features/users/components/UserTable'
 import { ContextBar } from '../../src/features/shared/ContextBar'
@@ -88,7 +90,7 @@ const users: User[] = [
   meSuper.user,
   meAdmin.user,
   meInstructor.user,
-  { ...meInstructor.user, id: 'u-staff', email: 'anan@example.edu', name: 'Anan Staff', role: 'staff' as Role, department: null, curricula: [] },
+  { ...meInstructor.user, id: 'u-staff', email: 'anan@example.edu', name: 'Anan Staff', role: 'staff' as Role, department: null, curricula: curricula.slice(0, 2) },
 ]
 const coverCurricula: Curriculum[] = curricula.map((c, i) =>
   i % 2 === 0 ? { ...c, cover: { filename: `${c.code}-cover.pdf`, size_bytes: 482_113, updated_at: '2026-09-01T04:00:00Z' } } : c,
@@ -133,6 +135,12 @@ function Tabbed({ active }: { active: 'a' | 'b' }) {
       onChange={setTab}
     />
   )
+}
+
+function TreeDemo({ initial, withEmptyDept = false }: { initial: string[]; withEmptyDept?: boolean }) {
+  const [value, setValue] = useState(initial)
+  const depts = withEmptyDept ? [...departments, { ...departments[0], id: 'd9', code: 'ENV', name: 'Environmental Engineering', curriculum_count: 0 }] : departments
+  return <CurriculumTree departments={depts} curricula={curricula} value={value} onChange={setValue} label="Curriculum access" />
 }
 
 function Radios({ level }: { level: AccessLevel }) {
@@ -287,7 +295,7 @@ const userForm = (user: User | null, me: Me) => (
   <UserFormModal user={user} me={me} departments={departments} curricula={curricula} onClose={noop} />
 )
 
-const importModal = (curriculum: Curriculum | null) => <ImportMappingModal curriculum={curriculum} year={2026} onClose={noop} onSwitchToSingle={noop} />
+const importModal = (curriculum: Curriculum | null) => <ImportMappingModal curriculum={curriculum} year={2026} onClose={noop} />
 
 const REGISTRY: Record<string, Record<string, () => ReactNode>> = {
   // ---------------- components/ui
@@ -596,14 +604,13 @@ const REGISTRY: Record<string, Record<string, () => ReactNode>> = {
     'no-curriculum': () => importModal(null),
     'preview-ok': () => importModal(curricula[0]),
     'preview-errors': () => importModal(curricula[0]),
+    'browser-error-type': () => importModal(curricula[0]),
+    'confirm-step': () => importModal(curricula[0]),
   },
   OfferingBanner: { typical: () => <OfferingBanner offering={offerings[0]} /> },
   OfferingFormModal: {
-    new: () => (
-      <OfferingFormModal offering={null} departments={departments} curricula={curricula} years={[2026, 2025]} defaults={{ departmentId: 'd1', curriculumId: 'c1', year: 2026, semester: 1 }} onClose={noop} onDelete={noop} onSwitchToImport={noop} />
-    ),
     edit: () => (
-      <OfferingFormModal offering={offerings[0]} departments={departments} curricula={curricula} years={[2026, 2025]} defaults={{ departmentId: 'd1', curriculumId: 'c1', year: 2026, semester: 1 }} onClose={noop} onDelete={noop} onSwitchToImport={noop} />
+      <OfferingFormModal offering={offerings[0]} departments={departments} curricula={curricula} years={[2026, 2025]} defaults={{ departmentId: 'd1', curriculumId: 'c1', year: 2026, semester: 1 }} onClose={noop} onDelete={noop} />
     ),
   },
   OfferingTable: {
@@ -650,11 +657,39 @@ const REGISTRY: Record<string, Record<string, () => ReactNode>> = {
   },
 
   // ---------------- features/users
+  ActionSlot: {
+    'in-row': () => (
+      <Row>
+        <IconButton icon={Download} label="Download" tone="green" />
+        <ActionSlot />
+        <IconButton icon={Trash2} label="Delete" tone="red" />
+      </Row>
+    ),
+  },
+  CurriculumTree: {
+    empty: () => <TreeDemo initial={[]} />,
+    'with-selection': () => <TreeDemo initial={['c1', 'c2', 'c3']} />,
+    'dept-without-curricula': () => <TreeDemo initial={['c1']} withEmptyDept />,
+    'all-unticked-hint': () => <TreeDemo initial={['c1', 'c2']} />,
+    filtered: () => <TreeDemo initial={['c1']} />,
+  },
   UserFormModal: {
     'new-as-super-admin': () => userForm(null, meSuper),
     'edit-instructor': () => userForm(meInstructor.user, meSuper),
     'edit-admin-scope': () => userForm(meAdmin.user, meSuper),
     'new-as-admin': () => userForm(null, meAdmin),
+    'new-admin-role-as-super': () => userForm(null, meSuper),
+    'new-staff-two-departments': () => userForm(null, meSuper),
+    'new-staff-department-changed': () => userForm(null, meSuper),
+    'edit-staff-as-admin-outside-scope': () => (
+      <UserFormModal
+        user={{ ...users[3], curricula: [curricula[0], curricula[2], curricula[3]] }}
+        me={meAdmin}
+        departments={departments.filter((d) => d.id === 'd1')}
+        curricula={curricula.filter((c) => c.id === 'c1')}
+        onClose={noop}
+      />
+    ),
   },
   UserTable: {
     rows: () => userTable(),

@@ -1,4 +1,4 @@
-import { elapsedText, formatBytes, formatDateTime, semesterLabel, semesterText } from './format'
+import { elapsedText, formatBytes, formatDateTime, middleEllipsis, semesterLabel, semesterText } from './format'
 
 describe('formatDateTime', () => {
   it('formats local time as DD/MM/YYYY HH:mm', () => {
@@ -40,5 +40,18 @@ describe('elapsedText', () => {
   it('is empty under a minute or for bad input', () => {
     expect(elapsedText('2026-10-10T11:59:30Z', now)).toBe('')
     expect(elapsedText('nope', now)).toBe('')
+  })
+})
+
+describe('middleEllipsis', () => {
+  it('keeps short names whole', () => {
+    expect(middleEllipsis('cover-demo.pdf')).toBe('cover-demo.pdf')
+    expect(middleEllipsis('a'.repeat(27))).toBe('a'.repeat(27))
+  })
+
+  it('keeps the first 14 and last 12 characters of a long name', () => {
+    const name = 'Computer-Science-Curriculum-Cover-2026-final.pdf'
+    expect(middleEllipsis(name)).toBe(`${name.slice(0, 14)}…${name.slice(-12)}`)
+    expect(middleEllipsis(name)).toBe('Computer-Scien…26-final.pdf')
   })
 })

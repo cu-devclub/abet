@@ -46,6 +46,7 @@ const (
 	CodeAssessmentSum       = "ASSESSMENT_SUM"
 	CodeGradingInvalid      = "GRADING_INVALID"
 	CodeGradingEmpty        = "GRADING_EMPTY"
+	CodeGradingMultiple     = "GRADING_MULTIPLE"
 
 	CodeBuildFailed      = "BUILD_FAILED"
 	CodeBuildValidation  = "BUILD_VALIDATION"
@@ -94,6 +95,7 @@ var catalog = map[string]causeAndFix{
 	CodeAssessmentSum:       {domain.StageCSV, "The assessment percentages do not add up to 100.", fixMeta},
 	CodeGradingInvalid:      {domain.StageCSV, "A grading threshold or the norm-referenced answer is invalid.", fixMeta},
 	CodeGradingEmpty:        {domain.StageCSV, "No grading method is filled in.", fixMeta},
+	CodeGradingMultiple:     {domain.StageCSV, "More than one grading method is filled in (A-F, norm-referenced or S/U); exactly one is allowed.", "Keep one method in the grading sheet of 01-meta/metadata.xlsx and clear the others. To explain a mixed rule, write it in the 'Remarks on assessment' row (row 17)."},
 
 	CodeBuildFailed:      {domain.StageBuild, "The portfolio build service could not generate the PDF.", "Check the files in your package against the instructor package template and upload again. If the problem persists, contact an administrator."},
 	CodeBuildValidation:  {domain.StageBuild, "The portfolio build service rejected the package during its own validation.", "Fix the problem described above and upload the package again."},

@@ -7,12 +7,13 @@ import { Field, NativeSelect, SmallLabel, TextInput } from '../../../components/
 import { Modal } from '../../../components/ui/Modal'
 import { useToast } from '../../../components/ui/useToast'
 import { errorText } from '../../../app/queryClient'
-import { displayName } from '../../../lib/format'
+import { displayName, plural } from '../../../lib/format'
 import type { Curriculum } from '../../curricula/types'
 import type { Department } from '../../departments/types'
 import type { Me, Role, User } from '../../auth/types'
 import { useCreateUser, useDeleteUser, useUpdateUser } from '../api'
 import type { AdminScopeInput } from '../types'
+import { CurriculumTree } from './CurriculumTree'
 
 const ALL_ROLES: { value: Role; label: string }[] = [
   { value: 'super_admin', label: 'Super Admin' },
@@ -30,42 +31,6 @@ interface UserFormModalProps {
   onClose: () => void
 }
 
-function CheckList({
-  legend,
-  items,
-  selected,
-  onToggle,
-}: {
-  legend: string
-  items: { id: string; label: string }[]
-  selected: string[]
-  onToggle: (id: string) => void
-}) {
-  return (
-    <fieldset className="border border-gray-200 rounded-lg p-2.5">
-      <legend className="px-1 text-xs font-semibold text-gray-600">{legend}</legend>
-      <div className="max-h-32 overflow-y-auto space-y-1">
-        {items.map((item) => (
-          <label key={item.id} className="flex items-center gap-2 text-xs text-gray-700 cursor-pointer">
-            <input
-              type="checkbox"
-              checked={selected.includes(item.id)}
-              onChange={() => onToggle(item.id)}
-              className="h-3.5 w-3.5 text-indigo-600 rounded border-gray-300 focus:ring-indigo-500 cursor-pointer"
-            />
-            {item.label}
-          </label>
-        ))}
-        {items.length === 0 && <p className="text-xs text-gray-400 italic">Nothing to select.</p>}
-      </div>
-    </fieldset>
-  )
-}
-
-function toggled(list: string[], id: string): string[] {
-  return list.includes(id) ? list.filter((x) => x !== id) : [...list, id]
-}
-
 export function UserFormModal({ user, me, departments, curricula, onClose }: UserFormModalProps) {
   const isNew = user === null
   const viewerIsSuper = me.user.role === 'super_admin'
@@ -79,13 +44,14 @@ export function UserFormModal({ user, me, departments, curricula, onClose }: Use
   const [role, setRole] = useState<Role>(user?.role ?? (viewerIsSuper ? 'staff' : 'instructor'))
   const [departmentId, setDepartmentId] = useState(user?.department?.id ?? (isNew ? (departments[0]?.id ?? '') : ''))
   const [curriculumIds, setCurriculumIds] = useState<string[]>(user?.curricula.map((c) => c.id) ?? [])
-  const [scopeDepartments, setScopeDepartments] = useState<string[]>(user?.admin_scope?.departments.map((d) => d.id) ?? [])
   const [scopeCurricula, setScopeCurricula] = useState<string[]>(user?.admin_scope?.curricula.map((c) => c.id) ?? [])
   const [error, setError] = useState('')
   const [confirmDelete, setConfirmDelete] = useState(false)
 
   const roleOptions = viewerIsSuper ? ALL_ROLES : ALL_ROLES.filter((r) => r.value === 'instructor' || r.value === 'staff')
-  const visibleCurricula = curricula.filter((c) => c.department.id === departmentId)
+  // Staff curricula the editor cannot see (outside an admin's scope): the server keeps them, we only tell the user.
+  const visibleIds = new Set(curricula.map((c) => c.id))
+  const hiddenCurricula = role === 'staff' ? (user?.curricula ?? []).filter((c) => !visibleIds.has(c.id)).length : 0
   const showScope = viewerIsSuper && role === 'admin'
 
   const save = async () => {
@@ -94,9 +60,7 @@ export function UserFormModal({ user, me, departments, curricula, onClose }: Use
       return
     }
     setError('')
-    const adminScope: AdminScopeInput | null = showScope
-      ? { department_ids: scopeDepartments, curriculum_ids: scopeCurricula }
-      : null
+    const adminScope: AdminScopeInput | null = showScope ? { department_ids: [], curriculum_ids: scopeCurricula } : null
     const common = {
       role,
       department_id: departmentId || null,
@@ -172,17 +136,8 @@ export function UserFormModal({ user, me, departments, curricula, onClose }: Use
           )}
 
           <div className="grid grid-cols-2 gap-4">
-            <Field label="Department">
-              <NativeSelect
-                value={departmentId}
-                onChange={(e) => {
-                  setDepartmentId(e.target.value)
-                  // Curricula not in the new department are dropped.
-                  setCurriculumIds((prev) =>
-                    prev.filter((id) => curricula.find((c) => c.id === id)?.department.id === e.target.value),
-                  )
-                }}
-              >
+            <Field label="Department" hint="The user's home department.">
+              <NativeSelect value={departmentId} onChange={(e) => setDepartmentId(e.target.value)}>
                 <option value="">Select Department...</option>
                 {departments.map((dept) => (
                   <option key={dept.id} value={dept.id}>
@@ -209,6 +164,7 @@ export function UserFormModal({ user, me, departments, curricula, onClose }: Use
                 const next = e.target.value as Role
                 setRole(next)
                 if (next !== 'staff') setCurriculumIds([])
+                if (next !== 'admin') setScopeCurricula([])
               }}
               disabled={isSelf}
             >
@@ -221,36 +177,40 @@ export function UserFormModal({ user, me, departments, curricula, onClose }: Use
           </Field>
 
           {role === 'staff' && (
-            <div className="space-y-1">
-              <CheckList
-                legend="Curriculum access (download)"
-                items={visibleCurricula.map((c) => ({ id: c.id, label: `${c.code} — ${c.name}` }))}
-                selected={curriculumIds}
-                onToggle={(id) => setCurriculumIds((prev) => toggled(prev, id))}
+            <div className="space-y-2">
+              <SmallLabel>Curriculum access (download)</SmallLabel>
+              <CurriculumTree
+                label="Curriculum access"
+                departments={departments}
+                curricula={curricula}
+                value={curriculumIds}
+                onChange={setCurriculumIds}
               />
-              <p className="text-xs text-gray-400">Staff can download every course portfolio in the selected curricula.</p>
+              <p className="text-xs text-gray-400">
+                Tick a department to add all of its curricula, then untick any that don't apply. Staff can download every course
+                portfolio in the ticked curricula, including courses added later.
+              </p>
+              {hiddenCurricula > 0 && (
+                <p className="text-xs text-gray-500">
+                  +{hiddenCurricula} {plural(hiddenCurricula, 'curriculum', 'curricula')} outside your scope (kept)
+                </p>
+              )}
             </div>
           )}
 
           {showScope && (
             <div className="space-y-2">
               <SmallLabel>Admin scope</SmallLabel>
-              <div className="grid grid-cols-2 gap-3">
-                <CheckList
-                  legend="Departments"
-                  items={departments.map((d) => ({ id: d.id, label: `${d.code} — ${d.name}` }))}
-                  selected={scopeDepartments}
-                  onToggle={(id) => setScopeDepartments((prev) => toggled(prev, id))}
-                />
-                <CheckList
-                  legend="Curriculums"
-                  items={curricula.map((c) => ({ id: c.id, label: `${c.code} — ${c.name}` }))}
-                  selected={scopeCurricula}
-                  onToggle={(id) => setScopeCurricula((prev) => toggled(prev, id))}
-                />
-              </div>
+              <CurriculumTree
+                label="Admin scope"
+                departments={departments}
+                curricula={curricula}
+                value={scopeCurricula}
+                onChange={setScopeCurricula}
+              />
               <p className="text-xs text-gray-400">
-                An admin manages every curriculum of a selected department plus any individually selected curriculum.
+                Tick a department to add all of its curricula, then untick any that don't apply. Curricula added later are not
+                included automatically.
               </p>
             </div>
           )}

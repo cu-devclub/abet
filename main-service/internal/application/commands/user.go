@@ -20,11 +20,14 @@ type orgResolver struct {
 
 var errOnlyStaffCurricula = fmt.Errorf("%w: only staff can be assigned curricula", domain.ErrInvalidInput)
 
-// resolvePlacement checks that the ids exist and are consistent. The curricula imply the department
-// (auto-filled when the department is nil); every curriculum must belong to the department. Duplicates are dropped.
+// resolvePlacement checks that the ids exist. The curricula may come from several departments (the department is only
+// the user's home department); when the department is nil it is auto-filled if every curriculum shares one
+// department. Duplicates are dropped.
 func (o orgResolver) resolvePlacement(ctx context.Context, deptID *uuid.UUID, currIDs []uuid.UUID) (*uuid.UUID, []domain.Ref, error) {
 	refs := []domain.Ref{}
 	seen := map[uuid.UUID]bool{}
+	var common *uuid.UUID // the shared department of all curricula, nil once they differ
+	mixed := false
 	for _, id := range currIDs {
 		if seen[id] {
 			continue
@@ -34,13 +37,17 @@ func (o orgResolver) resolvePlacement(ctx context.Context, deptID *uuid.UUID, cu
 		if err != nil {
 			return nil, nil, invalidIfNotFound(err, "curriculum not found")
 		}
-		if deptID == nil {
+		switch {
+		case common == nil && !mixed:
 			d := c.DepartmentID
-			deptID = &d
-		} else if *deptID != c.DepartmentID {
-			return nil, nil, fmt.Errorf("%w: every curriculum must belong to the user's department", domain.ErrInvalidInput)
+			common = &d
+		case common != nil && *common != c.DepartmentID:
+			common, mixed = nil, true
 		}
 		refs = append(refs, domain.Ref{ID: c.ID, Code: c.Code, Name: c.Name})
+	}
+	if deptID == nil && common != nil {
+		deptID = common
 	}
 	if deptID != nil {
 		if _, err := o.depts.GetByID(ctx, *deptID); err != nil {
@@ -52,23 +59,11 @@ func (o orgResolver) resolvePlacement(ctx context.Context, deptID *uuid.UUID, cu
 
 // resolveScope turns scope ids into refs (deduplicated); unknown ids are a 400.
 func (o orgResolver) resolveScope(ctx context.Context, in *port.AdminScopeInput) (*domain.AdminScope, error) {
-	scope := &domain.AdminScope{Departments: []domain.Ref{}, Curricula: []domain.Ref{}}
+	scope := &domain.AdminScope{Curricula: []domain.Ref{}}
 	if in == nil {
 		return scope, nil
 	}
 	seen := map[uuid.UUID]bool{}
-	for _, id := range in.DepartmentIDs {
-		if seen[id] {
-			continue
-		}
-		seen[id] = true
-		d, err := o.depts.GetByID(ctx, id)
-		if err != nil {
-			return nil, invalidIfNotFound(err, "admin_scope department not found")
-		}
-		scope.Departments = append(scope.Departments, domain.Ref{ID: d.ID, Code: d.Code, Name: d.Name})
-	}
-	seen = map[uuid.UUID]bool{}
 	for _, id := range in.CurriculumIDs {
 		if seen[id] {
 			continue
@@ -120,6 +115,10 @@ func (h *CreateUserHandler) Execute(ctx context.Context, actor *domain.Actor, in
 	}
 	if in.Role != domain.RoleStaff && len(in.CurriculumIDs) > 0 {
 		return nil, errOnlyStaffCurricula
+	}
+	// An admin may only grant curricula inside their own scope.
+	if !actor.CanGrantCurricula(in.CurriculumIDs) {
+		return nil, domain.ErrForbidden
 	}
 	deptID, curricula, err := h.org.resolvePlacement(ctx, in.DepartmentID, in.CurriculumIDs)
 	if err != nil {
@@ -202,23 +201,35 @@ func (h *UpdateUserHandler) Execute(ctx context.Context, actor *domain.Actor, in
 		currIDs = append(currIDs, c.ID)
 	}
 	if in.DepartmentID.Set {
-		deptID = in.DepartmentID.Value
-		// Moving to another department without naming curricula drops the curricula of the old department.
-		if in.CurriculumIDs == nil && (deptID == nil || target.DepartmentID == nil || *deptID != *target.DepartmentID) {
-			currIDs = nil
-		}
+		deptID = in.DepartmentID.Value // the home department only; it does not touch the curricula
 	}
 	if in.CurriculumIDs != nil {
 		currIDs = *in.CurriculumIDs
-		if len(currIDs) > 0 && !in.DepartmentID.Set {
-			deptID = nil // derived from the curricula below
-		}
 	}
 	if newRole != domain.RoleStaff {
 		if in.CurriculumIDs != nil && len(*in.CurriculumIDs) > 0 {
 			return nil, errOnlyStaffCurricula
 		}
 		currIDs = nil // only staff hold curricula; leaving staff drops them
+	} else if in.CurriculumIDs != nil {
+		// An admin may only add curricula inside their scope (ones the user already holds stay allowed) and cannot see,
+		// so never removes, the user's curricula outside it.
+		held := map[uuid.UUID]bool{}
+		for _, c := range target.Curricula {
+			held[c.ID] = true
+		}
+		for _, id := range currIDs {
+			if !held[id] && !actor.CanGrantCurricula([]uuid.UUID{id}) {
+				return nil, domain.ErrForbidden
+			}
+		}
+		if actor.Role == domain.RoleAdmin {
+			for _, c := range target.Curricula {
+				if !actor.CanGrantCurricula([]uuid.UUID{c.ID}) {
+					currIDs = append(currIDs, c.ID)
+				}
+			}
+		}
 	}
 	deptID, curricula, err := h.org.resolvePlacement(ctx, deptID, currIDs)
 	if err != nil {
@@ -239,7 +250,7 @@ func (h *UpdateUserHandler) Execute(ctx context.Context, actor *domain.Actor, in
 		case target.AdminScope != nil:
 			updated.AdminScope = target.AdminScope
 		default:
-			updated.AdminScope = &domain.AdminScope{Departments: []domain.Ref{}, Curricula: []domain.Ref{}}
+			updated.AdminScope = &domain.AdminScope{Curricula: []domain.Ref{}}
 		}
 	}
 	// ... and as it would be afterwards (an admin may not move a user out of scope or promote it).

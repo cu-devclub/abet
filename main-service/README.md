@@ -65,7 +65,7 @@ internal/testsupport/memstore          in-memory port.Storage for tests
   In handlers: `actor := middleware.ActorFrom(c)`; pass it to the use case. All rules live in `internal/core/domain/policy.go`:
   `CanManageOrg`, `CanManageCurriculum(id)`, `CanSeeUser`, `CanManageUser`, `CanAssignRole`, `CanSetAdminScope`,
   `OfferingPermissions(OfferingScope, *AccessGrant) OfferingPerms` (view/upload/download/manage + `IsDefault`).
-  `Actor.ScopeCurriculumIDs` already includes the curricula of scoped departments.
+  `Actor.ScopeCurriculumIDs` is the admin's whole scope (admin scope is stored as curricula only since migration 000005).
 * **Errors** — return domain sentinels (`ErrInvalidInput`, `ErrForbidden`, `ErrNotFound`, `ErrConflict`, `ErrTooLarge`,
   `ErrUnprocessable`, ...). Attach a client-safe message with `fmt.Errorf("%w: department code already exists", domain.ErrConflict)`;
   `handler/errors.go` `writeError` maps sentinel -> status and sends the text after the sentinel. Anything else becomes

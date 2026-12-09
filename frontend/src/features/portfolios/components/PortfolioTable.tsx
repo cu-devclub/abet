@@ -1,4 +1,5 @@
 import { AlertTriangle, CheckCircle2, Download, UploadCloud } from 'lucide-react'
+import { ActionSlot } from '../../../components/ui/ActionSlot'
 import { Checkbox } from '../../../components/ui/Checkbox'
 import { ColumnFilterTh } from '../../../components/ui/ColumnFilterPopover'
 import { EmptyState } from '../../../components/ui/EmptyState'
@@ -29,11 +30,6 @@ interface PortfolioTableProps {
   onUpload: (row: PortfolioRow) => void
 }
 
-/** Empty space the size of an IconButton (14px icon + p-1.5). */
-function ActionSlot() {
-  return <span aria-hidden="true" className="inline-block w-[26px] h-[26px]" />
-}
-
 export function PortfolioTable({
   rows,
   sort,
@@ -57,7 +53,14 @@ export function PortfolioTable({
           </Th>
           <SortableTh label="Course ID" field="id" sort={sort} />
           <SortableTh label="Course Name" field="name" sort={sort} />
-          <ColumnFilterTh label="Semester" field="semester" sort={sort} options={SEMESTER_FILTER_OPTIONS} selected={semesters} onChange={onSemestersChange} />
+          <ColumnFilterTh
+            label="Semester"
+            field="semester"
+            sort={sort}
+            options={SEMESTER_FILTER_OPTIONS}
+            selected={semesters}
+            onChange={onSemestersChange}
+          />
           <SortableTh label="Status" field="status" sort={sort} />
           <SortableTh label="Latest Update" field="time" sort={sort} />
           <Th align="right">Actions</Th>
@@ -73,20 +76,34 @@ export function PortfolioTable({
             <tr
               key={row.offering_id}
               onClick={() => onToggle(row.offering_id)}
-              className={cn('transition-colors cursor-pointer', isSelected ? 'bg-indigo-50/50 hover:bg-indigo-50/70' : 'hover:bg-gray-50')}
+              className={cn(
+                'transition-colors cursor-pointer',
+                isSelected ? 'bg-indigo-50/50 hover:bg-indigo-50/70' : 'hover:bg-gray-50',
+              )}
             >
               <td className="w-10 px-4 py-4 whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
-                <Checkbox checked={isSelected} onChange={() => onToggle(row.offering_id)} aria-label={`Select ${row.course_code}`} />
+                <Checkbox
+                  checked={isSelected}
+                  onChange={() => onToggle(row.offering_id)}
+                  aria-label={`Select ${row.course_code}`}
+                />
               </td>
               <td className="px-5 py-4 whitespace-nowrap text-sm font-semibold text-indigo-700">
                 <span className="bg-indigo-50 px-2.5 py-1 rounded-md text-xs tracking-wider uppercase">{row.course_code}</span>
               </td>
               <td className="px-5 py-4 whitespace-nowrap text-sm font-medium text-gray-900">{row.course_name}</td>
               <td className="px-5 py-4 whitespace-nowrap text-sm text-gray-600">
-                <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-gray-100 text-gray-700">{semesterText(row.semester)}</span>
+                <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-gray-100 text-gray-700">
+                  {semesterText(row.semester)}
+                </span>
               </td>
               <td className="px-5 py-4 whitespace-nowrap text-sm" onClick={(e) => e.stopPropagation()}>
-                <StatusBadge status={sub?.status ?? null} errorCount={sub?.error_count} createdAt={sub?.created_at} onFailedClick={() => onOpenIssues(row)} />
+                <StatusBadge
+                  status={sub?.status ?? null}
+                  errorCount={sub?.error_count}
+                  createdAt={sub?.created_at}
+                  onFailedClick={() => onOpenIssues(row)}
+                />
               </td>
               <td className="px-5 py-4 whitespace-nowrap text-sm text-gray-500">
                 {updated ? (
@@ -102,16 +119,35 @@ export function PortfolioTable({
                 {/* fixed slots (upload, download, errors) so each button keeps its column when another is missing */}
                 <div className="flex justify-end gap-2">
                   {row.can_upload ? (
-                    <IconButton icon={UploadCloud} label={failed ? 'Re-upload course package' : 'Upload course package'} tone="indigo" onClick={() => onUpload(row)} />
+                    <IconButton
+                      icon={UploadCloud}
+                      label={failed ? 'Re-upload course package' : 'Upload course package'}
+                      tone="indigo"
+                      onClick={() => onUpload(row)}
+                    />
                   ) : (
                     <ActionSlot />
                   )}
                   {row.pdf_available && row.can_download ? (
-                    <IconButton icon={Download} label={`Download ${row.course_code} portfolio PDF`} tone="green" onClick={() => onDownload(row)} />
+                    <IconButton
+                      icon={Download}
+                      label={`Download ${row.course_code} portfolio PDF`}
+                      tone="green"
+                      onClick={() => onDownload(row)}
+                    />
                   ) : (
                     <ActionSlot />
                   )}
-                  {failed ? <IconButton icon={AlertTriangle} label="View processing errors" tone="red" onClick={() => onOpenIssues(row)} /> : <ActionSlot />}
+                  {failed ? (
+                    <IconButton
+                      icon={AlertTriangle}
+                      label="View processing errors"
+                      tone="red"
+                      onClick={() => onOpenIssues(row)}
+                    />
+                  ) : (
+                    <ActionSlot />
+                  )}
                 </div>
               </td>
             </tr>
@@ -120,9 +156,7 @@ export function PortfolioTable({
         {rows.length === 0 && (
           <tr>
             <td colSpan={7}>
-              <EmptyState>
-                No matching course found
-              </EmptyState>
+              <EmptyState>No matching course found</EmptyState>
             </td>
           </tr>
         )}
