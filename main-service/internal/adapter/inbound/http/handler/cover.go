@@ -93,7 +93,7 @@ func (h *CoverHandler) Get(c *gin.Context) {
 	hdr := c.Writer.Header()
 	hdr.Set("Content-Type", "application/pdf")
 	hdr.Set("Content-Disposition", contentDisposition(kind, cf.Cover.Filename))
-	hdr.Set("Cache-Control", "no-cache")
+	hdr.Set("Cache-Control", "private, no-store")
 	hdr.Set("X-Frame-Options", "SAMEORIGIN")
 	hdr.Set("X-Content-Type-Options", "nosniff")
 	streamObject(c, cf.File, cf.Info)

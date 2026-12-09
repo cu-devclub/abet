@@ -50,7 +50,7 @@ func SetupRouter(
 	}
 
 	// 5. Application API Routes (v1)
-	v1 := r.Group("/api/v1")
+	v1 := r.Group("/api/v1", noStore)
 	{
 		authHandler.Register(v1)
 	}
@@ -62,6 +62,12 @@ func SetupRouter(
 	}
 
 	return r, nil
+}
+
+// noStore keeps per-user responses out of shared caches (Cloudflare) and forces browsers to revalidate.
+func noStore(c *gin.Context) {
+	c.Header("Cache-Control", "private, no-store")
+	c.Next()
 }
 
 // traceFilter keeps probes, metrics and the Swagger UI out of the traces.

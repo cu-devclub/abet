@@ -64,7 +64,7 @@ function toApiError(status: number, body: unknown, opts?: RequestOptions): ApiEr
 }
 
 async function request<T>(method: string, path: string, body: unknown, opts?: RequestOptions): Promise<T> {
-  const init: RequestInit = { method, credentials: 'include', signal: opts?.signal }
+  const init: RequestInit = { method, credentials: 'include', cache: 'no-store', signal: opts?.signal }
   if (body !== undefined) {
     init.headers = { 'Content-Type': 'application/json' }
     init.body = JSON.stringify(body)
@@ -159,6 +159,7 @@ export async function downloadBlob(
   const res = await fetch(`${MAIN_API}${path}${buildQuery(init?.params)}`, {
     method: init?.method ?? 'GET',
     credentials: 'include',
+    cache: 'no-store',
     headers: hasBody ? { 'Content-Type': 'application/json' } : undefined,
     body: hasBody ? JSON.stringify(init?.body) : undefined,
   })

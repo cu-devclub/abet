@@ -56,7 +56,7 @@ func SetupRouter(cfg RouterConfig, health *handler.HealthHandler, routes Routes)
 		registerSwagger(r)
 	}
 
-	api := r.Group("/api/v1", middleware.Authenticate(cfg.ActorLoader, cfg.DevActAsEnabled))
+	api := r.Group("/api/v1", middleware.NoStore(), middleware.Authenticate(cfg.ActorLoader, cfg.DevActAsEnabled))
 	for _, reg := range routes.API {
 		reg.Register(api)
 	}

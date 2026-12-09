@@ -226,7 +226,7 @@ func (h *SubmissionHandler) PortfolioPDF(c *gin.Context) {
 	hdr := c.Writer.Header()
 	hdr.Set("Content-Type", "application/pdf")
 	hdr.Set("Content-Disposition", contentDisposition("attachment", f.Filename))
-	hdr.Set("Cache-Control", "no-cache")
+	hdr.Set("Cache-Control", "private, no-store")
 	hdr.Set("X-Content-Type-Options", "nosniff")
 	streamObject(c, f.File, f.Info)
 }
@@ -246,7 +246,7 @@ func (h *SubmissionHandler) Download(c *gin.Context) {
 	hdr := c.Writer.Header()
 	hdr.Set("Content-Type", "application/zip")
 	hdr.Set("Content-Disposition", contentDisposition("attachment", plan.ZipName))
-	hdr.Set("Cache-Control", "no-store")
+	hdr.Set("Cache-Control", "private, no-store")
 	c.Status(http.StatusOK)
 	if err := h.download.Write(ctx, plan, c.Writer); err != nil {
 		// Headers are gone already; the client sees a truncated archive.

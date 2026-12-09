@@ -29,7 +29,7 @@ func (h *TemplateHandler) InstructorPackage(c *gin.Context) {
 	hdr := c.Writer.Header()
 	hdr.Set("Content-Type", "application/zip")
 	hdr.Set("Content-Disposition", contentDisposition("attachment", "course-template.zip"))
-	hdr.Set("Cache-Control", "no-cache")
+	hdr.Set("Cache-Control", "private, no-store")
 	c.Status(http.StatusOK)
 	if err := h.templates.WriteInstructorPackage(c.Writer); err != nil {
 		slog.ErrorContext(c.Request.Context(), "instructor package download failed", "error", err)
@@ -39,7 +39,7 @@ func (h *TemplateHandler) InstructorPackage(c *gin.Context) {
 func (h *TemplateHandler) MappingCSV(c *gin.Context) {
 	hdr := c.Writer.Header()
 	hdr.Set("Content-Disposition", contentDisposition("attachment", "course-instructor-mapping.csv"))
-	hdr.Set("Cache-Control", "no-cache")
+	hdr.Set("Cache-Control", "private, no-store")
 	c.Data(http.StatusOK, "text/csv; charset=utf-8", h.templates.CourseMappingCSV())
 }
 
@@ -53,7 +53,7 @@ func (h *TemplateHandler) mappingXLSX(example bool, filename string) gin.Handler
 			return
 		}
 		c.Writer.Header().Set("Content-Disposition", contentDisposition("attachment", filename))
-		c.Writer.Header().Set("Cache-Control", "no-cache")
+		c.Writer.Header().Set("Cache-Control", "private, no-store")
 		c.Data(http.StatusOK, xlsxContentType, data)
 	}
 }

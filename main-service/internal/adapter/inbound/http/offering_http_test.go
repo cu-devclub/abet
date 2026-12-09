@@ -230,7 +230,7 @@ var _ = Describe("courses module over HTTP", func() {
 			Expect(w.Body.Bytes()).To(Equal(pdf))
 			Expect(w.Header().Get("Content-Type")).To(Equal("application/pdf"))
 			Expect(w.Header().Get("Content-Disposition")).To(Equal(`inline; filename="cover.pdf"`))
-			Expect(w.Header().Get("Cache-Control")).To(Equal("no-cache"))
+			Expect(w.Header().Get("Cache-Control")).To(Equal("private, no-store"))
 			Expect(w.Header().Get("X-Frame-Options")).To(Equal("SAMEORIGIN"))
 
 			w = do("GET", url()+"?download=1&v=1", "", nil, asAdmin())

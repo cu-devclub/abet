@@ -1,4 +1,4 @@
-import { apiGet, apiPost, ApiError, buildQuery, filenameFromDisposition, setUnauthorizedHandler } from './http'
+import { apiGet, apiPost, ApiError, buildQuery, downloadBlob, filenameFromDisposition, setUnauthorizedHandler } from './http'
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
@@ -28,7 +28,10 @@ describe('request helpers', () => {
     const fetchMock = vi.fn(async () => json({ items: [1] }))
     vi.stubGlobal('fetch', fetchMock)
     await expect(apiGet('/offerings', { academic_year: 2026 })).resolves.toEqual({ items: [1] })
-    expect(fetchMock).toHaveBeenCalledWith('/auth/api/v1/offerings?academic_year=2026', expect.objectContaining({ credentials: 'include', method: 'GET' }))
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/auth/api/v1/offerings?academic_year=2026',
+      expect.objectContaining({ credentials: 'include', method: 'GET' }),
+    )
   })
 
   it('POSTs JSON bodies', async () => {
@@ -41,7 +44,10 @@ describe('request helpers', () => {
   })
 
   it('turns {"error"} bodies into ApiError', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => json({ error: 'department is referenced by curricula or users' }, 409)))
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => json({ error: 'department is referenced by curricula or users' }, 409)),
+    )
     await expect(apiGet('/departments')).rejects.toMatchObject({
       name: 'ApiError',
       status: 409,
@@ -50,7 +56,10 @@ describe('request helpers', () => {
   })
 
   it('keeps the body so 422 import plans stay readable', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => json({ summary: {}, errors: [{ row: 3, message: 'bad' }] }, 422)))
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => json({ summary: {}, errors: [{ row: 3, message: 'bad' }] }, 422)),
+    )
     const error = await apiPost('/offerings/import/apply').catch((e: unknown) => e)
     expect(error).toBeInstanceOf(ApiError)
     expect((error as ApiError).body).toMatchObject({ errors: [{ row: 3 }] })
@@ -59,7 +68,10 @@ describe('request helpers', () => {
   it('calls the unauthorized handler on 401 unless skipped', async () => {
     const handler = vi.fn()
     setUnauthorizedHandler(handler)
-    vi.stubGlobal('fetch', vi.fn(async () => json({ error: 'unauthenticated' }, 401)))
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => json({ error: 'unauthenticated' }, 401)),
+    )
     await expect(apiGet('/portfolios')).rejects.toMatchObject({ status: 401 })
     expect(handler).toHaveBeenCalledTimes(1)
     await expect(apiGet('/me', undefined, { skipUnauthorized: true })).rejects.toMatchObject({ status: 401 })
@@ -67,7 +79,31 @@ describe('request helpers', () => {
   })
 
   it('hides server error details', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => new Response('boom', { status: 500 })))
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response('boom', { status: 500 })),
+    )
     await expect(apiGet('/x')).rejects.toThrow(/Something went wrong/)
+  })
+})
+
+describe('cache policy', () => {
+  it('never uses the browser HTTP cache for API calls', async () => {
+    const fetchMock = vi.fn(async () => json({}))
+    vi.stubGlobal('fetch', fetchMock)
+    await apiGet('/me')
+    const init = (fetchMock.mock.calls[0] as unknown as [string, RequestInit])[1]
+    expect(init.cache).toBe('no-store')
+  })
+
+  it('downloadBlob passes cache: no-store', async () => {
+    const fetchMock = vi.fn(
+      async () => new Response('zip', { headers: { 'Content-Disposition': 'attachment; filename="a.zip"' } }),
+    )
+    vi.stubGlobal('fetch', fetchMock)
+    const out = await downloadBlob('/templates/instructor-package.zip')
+    const init = (fetchMock.mock.calls[0] as unknown as [string, RequestInit])[1]
+    expect(init.cache).toBe('no-store')
+    expect(out.filename).toBe('a.zip')
   })
 })
