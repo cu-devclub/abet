@@ -38,6 +38,7 @@ class Metadata:
     norm_referenced: bool = False
     su: list[tuple[str, str]] = field(default_factory=list)  # S/U block
     grading_remarks: str = ""  # optional "Remarks on assessment" text (grading!B17)
+    norm_grades: list[str] = field(default_factory=list)  # hybrid: A-F grades left blank, assigned by norm-referenced grading
 
 
 def _key(text: object) -> str:
@@ -244,6 +245,7 @@ def parse_metadata(path: Path) -> Metadata:
     criteria: list[tuple[str, str]] = []
     su: list[tuple[str, str]] = []
     norm = False
+    norm_grades: list[str] = []
     remarks = ""
     ws = sheet("grading")
     if ws is not None:
@@ -271,15 +273,29 @@ def parse_metadata(path: Path) -> Metadata:
             elif current is not None and a:
                 current.append((n, a, b))
         parsed: list[list[tuple[str, str]]] = []
+        block_info: list[dict] = []
         for block in blocks[:2]:
             rows_out: list[tuple[str, str]] = []
+            info_b = {"filled": [], "blank": [], "bad": False, "otherwise": False, "first": None, "gap": None}
+            block_info.append(info_b)
+            blank_before = None
             last_filled = max((j for j, b in enumerate(block) if _text(b[2])), default=-1)
             for i, (n, grade, raw) in enumerate(block):
                 t = _text(raw)
                 if not t:
+                    info_b["blank"].append(grade)
+                    if blank_before is None:
+                        blank_before = grade
                     continue
+                info_b["filled"].append(grade)
+                if info_b["first"] is None:
+                    info_b["first"] = _cell(ws, n, 1)
+                if blank_before is not None and info_b["gap"] is None:
+                    info_b["gap"] = (_cell(ws, n, 1), blank_before)
                 if t.lower() == "otherwise":
+                    info_b["otherwise"] = True
                     if i != last_filled:
+                        info_b["bad"] = True
                         errors.append(f"{_cell(ws, n, 1)}: 'Otherwise' is only allowed on the last grade of a block")
                     rows_out.append((grade, "Otherwise"))
                     continue
@@ -290,21 +306,48 @@ def parse_metadata(path: Path) -> Metadata:
                     except ValueError:
                         v = None
                 if v is None or not 0 <= v <= 100:
+                    info_b["bad"] = True
                     errors.append(f"{_cell(ws, n, 1)}: threshold must be a number from 0 to 100 or 'Otherwise' (got '{t}')")
                     continue
                 rows_out.append((grade, f">= {int(v) if float(v).is_integer() else v}"))
             parsed.append(rows_out)
         criteria = parsed[0] if parsed else []
         su = parsed[1] if len(parsed) > 1 else []
-        methods = sum(1 for m in (criteria, norm, su) if m)
-        if methods > 1:
-            errors.append("Sheet 'grading': fill in only one grading method (criteria-reference, norm-referenced or S/U); use 'Remarks on assessment' to explain a mixed rule")
-        elif methods == 0 and not any("threshold must" in e or "is not allowed" in e for e in errors):
+        af = block_info[0] if block_info else None
+        su_filled = bool(block_info[1]["filled"]) if len(block_info) > 1 else False
+        af_filled = bool(af and af["filled"])
+        if su_filled and (af_filled or norm):
+            errors.append(
+                "Sheet 'grading': S/U grading cannot be combined with A-F or norm-referenced grading; "
+                "use 'Remarks on assessment' to explain a mixed rule"
+            )
+        elif af_filled:
+            if not af["bad"]:
+                complete = af["otherwise"] or not af["blank"]
+                if not complete and not norm:
+                    errors.append(
+                        f"{af['first']}: the A-F grades are only partly filled; fill in the remaining grades or add 'Otherwise', "
+                        "or set Norm-referenced grading = Yes so the rest are graded by norm"
+                    )
+                elif complete and norm:
+                    errors.append(
+                        "Sheet 'grading': Norm-referenced grading is Yes but the A-F grades are complete, so no grades are left "
+                        "for norm-referenced grading; leave the lower grades blank or set Norm-referenced grading to No"
+                    )
+                elif not complete and af["gap"]:
+                    cell, blank = af["gap"]
+                    errors.append(
+                        f"{cell}: with norm-referenced grading the filled A-F grades must be the top grades with no gaps "
+                        f"(e.g. A, B), but {blank} is blank above it"
+                    )
+                elif not complete:
+                    norm_grades = list(af["blank"])
+        elif not norm and not su_filled and not any("threshold must" in e or "is not allowed" in e or "only allowed" in e for e in errors):
             errors.append("Sheet 'grading': fill at least one grading method (criteria-reference, norm-referenced or S/U)")
 
     if errors:
         raise MetadataError(errors)
-    return Metadata(info, clos, so_numbers, instructors, topics, schedule, materials, assessment, criteria, norm, su, remarks)
+    return Metadata(info, clos, so_numbers, instructors, topics, schedule, materials, assessment, criteria, norm, su, remarks, norm_grades)
 
 
 # ----------------------------------------------------------------------------- course info + LaTeX
@@ -485,6 +528,12 @@ def _threshold_table(rows: list[tuple[str, str]]) -> list[str]:
     return out + [r"\end{tabular}\par"]
 
 
+def _grade_range(grades: list[str]) -> str:
+    """LaTeX-escaped 'C--F' (en dash) for several grades, 'D' for one."""
+    first, last = tex_escape(grades[0]), tex_escape(grades[-1])
+    return first if len(grades) == 1 else f"{first}--{last}"
+
+
 def build_grading_tex(meta: Metadata) -> str:
     lines = [
         "% --- auto-generated from metadata.xlsx; do not edit by hand ---",
@@ -504,7 +553,11 @@ def build_grading_tex(meta: Metadata) -> str:
         lines += [r"\bigskip", r"{\large\bfseries Criteria-reference grading\par}\medskip", r"\setlength{\tabcolsep}{8pt}"]
         lines += _threshold_table(meta.criteria)
     if meta.norm_referenced:
-        lines += [r"\bigskip", r"{\large\bfseries Norm-referenced grading\par}\smallskip", "Grades are assigned relative to the performance of the class.\\par"]
+        lines += [r"\bigskip", r"{\large\bfseries Norm-referenced grading\par}\smallskip"]
+        if meta.norm_grades:
+            lines.append(f"Remaining grades ({_grade_range(meta.norm_grades)}) are assigned by norm-referenced grading." + r"\par")
+        else:
+            lines.append("Grades are assigned relative to the performance of the class.\\par")
     if meta.su:
         lines += [r"\bigskip", r"{\large\bfseries S/U grading\par}\medskip", r"\setlength{\tabcolsep}{8pt}"]
         lines += _threshold_table(meta.su)

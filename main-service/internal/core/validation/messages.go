@@ -47,6 +47,8 @@ const (
 	CodeGradingInvalid      = "GRADING_INVALID"
 	CodeGradingEmpty        = "GRADING_EMPTY"
 	CodeGradingMultiple     = "GRADING_MULTIPLE"
+	CodeGradingIncomplete   = "GRADING_INCOMPLETE"
+	CodeGradingNormUnused   = "GRADING_NORM_UNUSED"
 
 	CodeBuildFailed      = "BUILD_FAILED"
 	CodeBuildValidation  = "BUILD_VALIDATION"
@@ -95,7 +97,9 @@ var catalog = map[string]causeAndFix{
 	CodeAssessmentSum:       {domain.StageCSV, "The assessment percentages do not add up to 100.", fixMeta},
 	CodeGradingInvalid:      {domain.StageCSV, "A grading threshold or the norm-referenced answer is invalid.", fixMeta},
 	CodeGradingEmpty:        {domain.StageCSV, "No grading method is filled in.", fixMeta},
-	CodeGradingMultiple:     {domain.StageCSV, "More than one grading method is filled in (A-F, norm-referenced or S/U); exactly one is allowed.", "Keep one method in the grading sheet of 01-meta/metadata.xlsx and clear the others. To explain a mixed rule, write it in the 'Remarks on assessment' row (row 17)."},
+	CodeGradingMultiple:     {domain.StageCSV, "S/U grading is filled in together with A-F or norm-referenced grading; S/U must be used alone.", "Keep either the S/U block or the A-F / norm-referenced grading in the grading sheet of 01-meta/metadata.xlsx and clear the other. To explain a mixed rule, write it in the 'Remarks on assessment' row (row 17)."},
+	CodeGradingIncomplete:   {domain.StageCSV, "The A-F grades are only partly filled and no norm-referenced grading covers the rest.", "Fill in the remaining grades or add 'Otherwise' as the last grade, or set Norm-referenced grading = Yes in the grading sheet of 01-meta/metadata.xlsx so the remaining grades are assigned by norm."},
+	CodeGradingNormUnused:   {domain.StageCSV, "Norm-referenced grading is Yes but the A-F grades are complete, so no grades are left for it.", "Leave the lower grades blank (e.g. fill only A and B) so they are graded by norm, or set Norm-referenced grading to No in the grading sheet of 01-meta/metadata.xlsx."},
 
 	CodeBuildFailed:      {domain.StageBuild, "The portfolio build service could not generate the PDF.", "Check the files in your package against the instructor package template and upload again. If the problem persists, contact an administrator."},
 	CodeBuildValidation:  {domain.StageBuild, "The portfolio build service rejected the package during its own validation.", "Fix the problem described above and upload the package again."},

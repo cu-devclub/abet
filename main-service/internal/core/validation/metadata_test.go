@@ -220,19 +220,44 @@ var _ = Describe("metadata.xlsx", func() {
 			return func(b *book) { b.set("grading", rows...) }
 		}
 		crit := row{"Criteria-reference grading", ">= Threshold"}
-		It("accepts criteria only, norm-referenced Yes only, or S/U only", func() {
+		It("accepts criteria only, norm-referenced Yes only, S/U only, or a hybrid", func() {
 			Expect(errs(grading(crit, row{"A", float64(80)}, row{"F", "Otherwise"}))).To(BeEmpty())
+			Expect(errs(grading(crit, row{"A", float64(80)}, row{"B", float64(70)}, row{"C", float64(60)}))).To(BeEmpty()) // every row filled
 			Expect(errs(grading(crit, row{"A"}, row{"F"}, row{}, row{"Norm-referenced grading", "Yes"}))).To(BeEmpty())
 			Expect(errs(grading(crit, row{"A"}, row{}, row{"Norm-referenced grading", "Yes / No"}, row{}, crit, row{"S", float64(70)}, row{"U", "Otherwise"}))).To(BeEmpty())
+			// hybrid: top grades filled, the rest by norm
+			Expect(errs(grading(crit, row{"A", float64(85)}, row{"B", float64(75)}, row{"C"}, row{"D"}, row{"F"}, row{}, row{"Norm-referenced grading", "Yes"}))).To(BeEmpty())
+			Expect(errs(grading(crit, row{"A", float64(85)}, row{"B"}, row{"C"}, row{}, row{"Norm-referenced grading", "Yes"}, row{}, crit, row{"S"}, row{"U"}))).To(BeEmpty())
 		})
-		It("rejects two or more methods and names the cells", func() {
+		It("rejects a partial A-F block without norm-referenced Yes", func() {
+			issues := errs(grading(crit, row{"A", float64(85)}, row{"B", float64(75)}, row{"C"}, row{}, row{"Norm-referenced grading"}))
+			Expect(codes(issues)).To(ConsistOf("GRADING_INCOMPLETE"))
+			Expect(issues[0].Location).To(Equal("grading!B2"))
+			Expect(issues[0].Title).To(ContainSubstring("Norm-referenced grading = Yes"))
+			Expect(codes(errs(grading(crit, row{"A", float64(85)}, row{"B"}, row{}, row{"Norm-referenced grading", "No"})))).To(ConsistOf("GRADING_INCOMPLETE"))
+		})
+		It("rejects a complete A-F block with norm-referenced Yes", func() {
+			issues := errs(grading(crit, row{"A", float64(80)}, row{"F", "Otherwise"}, row{}, row{"Norm-referenced grading", "Yes"}))
+			Expect(codes(issues)).To(ConsistOf("GRADING_NORM_UNUSED"))
+			Expect(issues[0].Location).To(Equal("grading!B5"))
+			Expect(issues[0].Title).To(ContainSubstring("no grades are left"))
+			Expect(codes(errs(grading(crit, row{"A", float64(80)}, row{"B", float64(70)}, row{}, row{"Norm-referenced grading", "Yes"})))).To(ConsistOf("GRADING_NORM_UNUSED"))
+		})
+		It("requires the filled grades of a hybrid to be the top grades without gaps", func() {
+			issues := errs(grading(crit, row{"A", float64(85)}, row{"B"}, row{"C"}, row{"D", float64(50)}, row{"F"}, row{}, row{"Norm-referenced grading", "Yes"}))
+			Expect(codes(issues)).To(ConsistOf("GRADING_INVALID"))
+			Expect(titles(issues)).To(ConsistOf("grading!B5: with norm-referenced grading the filled A-F grades must be the top grades with no gaps (e.g. A, B), but B is blank above it"))
+			Expect(codes(errs(grading(crit, row{"A"}, row{"B", float64(70)}, row{"C"}, row{}, row{"Norm-referenced grading", "Yes"})))).To(ConsistOf("GRADING_INVALID"))
+		})
+		It("rejects S/U combined with A-F or norm-referenced and names the cells", func() {
 			su := []row{{}, crit, {"S", float64(70)}, {"U", "Otherwise"}}
 			issues := errs(grading(append([]row{crit, {"A", float64(80)}, {"F", "Otherwise"}}, su...)...))
 			Expect(codes(issues)).To(ConsistOf("GRADING_MULTIPLE"))
 			Expect(issues[0].Location).To(Equal("grading!B6"))
-			Expect(issues[0].Title).To(ContainSubstring("only one grading method"))
-			Expect(codes(errs(grading(crit, row{"A", float64(80)}, row{}, row{"Norm-referenced grading", "Yes"})))).To(ConsistOf("GRADING_MULTIPLE"))
+			Expect(issues[0].Title).To(ContainSubstring("S/U grading cannot be combined"))
 			Expect(codes(errs(grading(crit, row{"A"}, row{}, row{"Norm-referenced grading", "Yes"}, row{}, crit, row{"S", float64(70)})))).To(ConsistOf("GRADING_MULTIPLE"))
+			Expect(codes(errs(grading(crit, row{"A", float64(80)}, row{"B"}, row{}, row{"Norm-referenced grading", "Yes"}, row{}, crit, row{"S", float64(70)})))).To(ConsistOf("GRADING_MULTIPLE"))
+			Expect(codes(errs(grading(crit, row{"A", float64(80)}, row{"B"}, row{}, crit, row{"S", float64(70)})))).To(ConsistOf("GRADING_MULTIPLE"))
 		})
 		It("reads the optional remarks row without treating it as a grade", func() {
 			Expect(errs(grading(crit, row{"A"}, row{}, row{"Norm-referenced grading", "Yes"}, row{}, crit, row{"S"}, row{"U"}, row{},
