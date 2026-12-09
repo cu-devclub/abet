@@ -103,10 +103,7 @@ export function ConfigPage() {
             Uploaded {formatDateTime(status.uploaded_at)} by {status.uploaded_by} · {formatBytes(status.size_bytes ?? 0)}
           </p>
         )}
-        <p className="text-sm text-gray-500">
-          The folder template instructors fill in before uploading a course portfolio. Users get it from Download Template on
-          Course Portfolios and in the upload dialog. The zip must contain 01-meta/metadata.xlsx.
-        </p>
+        <p className="text-sm text-gray-500">The folder template instructors fill in before uploading a course portfolio.</p>
         {error && <Alert>{error}</Alert>}
         <div className="flex flex-wrap gap-3">
           <Button
