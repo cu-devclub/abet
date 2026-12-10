@@ -26,7 +26,7 @@ syllabus, lectures, assignments, quizzes, exams, grades) and get back a single A
 * **Login** with an official `@chula.ac.th` Google account. Only users that were **pre-provisioned** in the system can enter;
   everybody else sees "Access Denied".
 * **Upload** a portfolio (a folder zipped in the browser, or a `.zip`) for a course offering (course + academic year + semester).
-  The server validates it **immediately** against the SRS §7 rules and shows errors/warnings. A valid package is queued and a
+  The server validates it **immediately** against the SRS §7 rules and shows errors/warnings. A valid course folder is queued and a
   separate worker builds the PDF (LaTeX). The user then downloads the PDF (single, or many as one zip).
 * **Manage** (admins): users, course offerings, who may upload/download each offering (one by one or by a *mapping CSV*),
   and one cover page PDF per curriculum that becomes page 1 of every portfolio of that curriculum.

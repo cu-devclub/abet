@@ -158,13 +158,13 @@ INSERT INTO app_settings VALUES ('RABBITMQ_HOST', '10.0.0.5'), ('LOG_LEVEL', 'DE
 | `MINIO_USE_SSL` | `false` | Use HTTPS for the MinIO endpoint |
 
 
-## Course package (D30) and payload v3
+## Course folder (D30) and payload v3
 
 The uploaded zip holds ONE course folder. Required: `01-meta/metadata.xlsx` and `90-grades/overall-grades.pdf`; the folders
 `02-textbook`, `10-lectures`, `20-assignments`, `30-quizzes`, `40-exams` are optional (sections without files are left out of the PDF).
 `scripts/metadata_xlsx.py` parses the workbook (sheets by name, columns by header, `SO1`..`SO7` dynamic, cells `S`/`M`/`W`) and writes
 `course-meta.tex`, `syllabus-abet.tex`, `course-schedule.tex`, `course-grading.tex` into `01-meta/`. The old CSV layout is rejected
-("Old package format"). Tests: `pytest tests/test_metadata_xlsx.py`; full build in the container: `tests/e2e_build.py`.
+("Old course folder format"). Tests: `pytest tests/test_metadata_xlsx.py`; full build in the container: `tests/e2e_build.py`.
 
 The build message may carry `course_info` (database values win over the workbook; without it the worker logs a warning and uses the workbook):
 `course_code, course_name, curriculum_name, department_name, school_name, university_name, semester, academic_year, semester_label,

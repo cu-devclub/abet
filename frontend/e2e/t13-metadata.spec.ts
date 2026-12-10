@@ -9,7 +9,7 @@ import { BASE_URL, MAIN_API, REPO_ROOT, devProject } from './env.ts'
 import { json, unique } from './api.ts'
 import { makePdf, pdfPages, pdfText } from './pdf.ts'
 
-// T13: metadata.xlsx package (D30/D30a). Real builds through RabbitMQ. All data is temporary and removed in afterAll;
+// T13: metadata.xlsx course folder (D30/D30a). Real builds through RabbitMQ. All data is temporary and removed in afterAll;
 // institution settings and the custom template are restored to what they were before.
 const SHOTS = process.env.T13_SHOTS
 const TPL_DIR = process.env.T13_TEMPLATE_DIR ?? join(REPO_ROOT, 'portfolio-service', 'templates', 'instructor-package')
@@ -138,7 +138,7 @@ async function row(year: number) {
   const list = await json(await sup.get(`${MAIN_API}/portfolios?academic_year=${year}&curriculum_id=${curr.id}`), 200)
   return list.items[0]
 }
-/** Upload a package that must be accepted, wait for Generated, return the PDF bytes. */
+/** Upload a course folder that must be accepted, wait for Generated, return the PDF bytes. */
 async function generate(id: string, year: number, zip: Buffer): Promise<Buffer> {
   const res = await submit(id, zip)
   const text = await res.text()
@@ -295,7 +295,7 @@ test('errors: old format, bad xlsx (assessment sum 90), missing overall-grades.p
   old.file(`${TOP}/00-meta/instructor_course_identity_template.csv`, 'a,b\n1,2\n')
   old.file(`${TOP}/01-syllabus/instructor_syllabus_abet_reference.csv`, 'a\n')
   old.file(`${TOP}/90-grades/overall-grades.pdf`, makePdf('x'))
-  await expectError(await old.generateAsync({ type: 'nodebuffer' }), /old package format|new template/i)
+  await expectError(await old.generateAsync({ type: 'nodebuffer' }), /old course folder format|new template/i)
   const bad = await expectError(await pkg({ xlsx: variants.sum90 }), /assessment/i)
   expect(JSON.stringify(bad)).toContain("Sheet 'assessment'") // a sum has no single cell; cell-level errors are covered by unit tests
   await expectError(await pkg({ skipGrades: true }), /overall-grades/i)

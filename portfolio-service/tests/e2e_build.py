@@ -89,7 +89,7 @@ mtxt = text_of(Path(res["exported_pdfs"][0]))
 assert "Lecture Slides" not in mtxt and "Course Textbook" not in mtxt and "Overall Course Grades" in mtxt
 print("OK  minimal build (01-meta + 90-grades only)")
 
-fails("old-layout", make_zip(tmp / "old.zip", old=True), COURSE_INFO, "Old package format")
+fails("old-layout", make_zip(tmp / "old.zip", old=True), COURSE_INFO, "Old course folder format")
 fails("blank-template", make_zip(tmp / "blank.zip", fill=False), COURSE_INFO, "required")
 fails("id-mismatch", make_zip(tmp / "mm.zip"), {**COURSE_INFO, "course_code": "2301999"}, "does not match the course code")
 print("ALL E2E OK")

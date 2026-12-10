@@ -1,6 +1,6 @@
 // Package validation is the immediate (pre-queue) validator of a portfolio zip. It is pure: no database, no
 // disk, only an io.ReaderAt. The structure rules mirror portfolio-service's runtime_pipeline.py and the metadata
-// rules mirror its metadata.xlsx intake (contract T13), so that a package accepted here is also accepted by the
+// rules mirror its metadata.xlsx intake (contract T13), so that a course folder accepted here is also accepted by the
 // worker; the messages are the SRS section 7 titles.
 package validation
 
@@ -28,7 +28,7 @@ var requiredSubdirs = []string{
 	"01-meta", "02-textbook", "10-lectures", "20-assignments", "30-quizzes", "40-exams", "90-grades",
 }
 
-// legacySubdirs only exist in the old CSV package layout; finding one means the old template was used.
+// legacySubdirs only exist in the old CSV course folder layout; finding one means the old template was used.
 var legacySubdirs = []string{"00-meta", "01-syllabus", "03-schedule"}
 
 // requiredDirs/requiredFiles are the only mandatory parts (D30a); the other known folders are optional and only
@@ -83,7 +83,7 @@ func isRequiredSubdir(name string) bool {
 
 // Validate checks the zip behind r and returns every finding (errors first-found order, then warnings).
 // expectedCourseCode is the code of the offering's course; when non-empty metadata.xlsx must carry the same one.
-// A nil/empty result means the package is acceptable. The zip itself must be openable (the caller checks that first);
+// A nil/empty result means the course folder is acceptable. The zip itself must be openable (the caller checks that first);
 // if it is not, a single ZIP_ROOT-free structure error is returned.
 func Validate(r io.ReaderAt, size int64, expectedCourseCode string) []domain.Issue {
 	zr, err := zip.NewReader(r, size)

@@ -85,7 +85,7 @@ REQUIRED_FILES = [
     "90-grades/overall-grades.pdf",
 ]
 OLD_FORMAT_PATHS = ["00-meta", "01-syllabus", "03-schedule"]
-OLD_FORMAT_MESSAGE = "Old package format (00-meta / 01-syllabus / 03-schedule / CSV files) - download the new course template"
+OLD_FORMAT_MESSAGE = "Old course folder format (00-meta / 01-syllabus / 03-schedule / CSV files) - download the new course template"
 REQUIRED_FILE_SUBDIRS = {relpath.split("/", 1)[0] for relpath in REQUIRED_FILES}
 ARTIFACT_ONLY_SUBDIRS = [subdir for subdir in ALL_SUBDIRS if subdir not in REQUIRED_FILE_SUBDIRS]
 

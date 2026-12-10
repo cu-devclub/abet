@@ -34,7 +34,7 @@ var _ = Describe("templates service", func() {
 		Expect(names).To(ConsistOf("README_FIRST.txt", "course-id-course-name/", "course-id-course-name/01-meta/", "course-id-course-name/01-meta/metadata.xlsx"))
 	})
 
-	It("zips the package below course-id-course-name/ with the same files and contents", func() {
+	It("zips the course folder below course-id-course-name/ with the same files and contents", func() {
 		dir := GinkgoT().TempDir()
 		Expect(os.MkdirAll(filepath.Join(dir, "00-meta"), 0o755)).To(Succeed())
 		Expect(os.MkdirAll(filepath.Join(dir, "10-lectures"), 0o755)).To(Succeed())
@@ -61,7 +61,7 @@ var _ = Describe("templates service", func() {
 		}
 	})
 
-	It("zips the real instructor package of portfolio-service completely", func() {
+	It("zips the real course folder of portfolio-service completely", func() {
 		real := filepath.Join("..", "..", "..", "..", "..", "portfolio-service", "templates", "instructor-package")
 		if _, err := os.Stat(real); err != nil {
 			Skip("portfolio-service template not present")

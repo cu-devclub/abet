@@ -147,7 +147,7 @@ type ProcessBuildStatusUseCase interface {
 
 // TemplateService serves the downloadable templates.
 type TemplateService interface {
-	// WriteInstructorPackage streams the instructor package folder as a zip (top folder "course-id-course-name/").
+	// WriteInstructorPackage streams the course folder as a zip (top folder "course-id-course-name/").
 	WriteInstructorPackage(w io.Writer) error
 	// CourseMappingCSV returns the mapping CSV template (header only).
 	CourseMappingCSV() []byte

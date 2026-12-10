@@ -63,7 +63,7 @@ function addDir(zip: JSZip, dir: string, prefix: string) {
     else zip.file(`${prefix}${name}`, readFileSync(p))
   }
 }
-/** The default package folder plus README_CUSTOM.txt; `skip` drops an entry, `extra` adds some, `padMb` adds incompressible bytes. */
+/** The default course folder plus README_CUSTOM.txt; `skip` drops an entry, `extra` adds some, `padMb` adds incompressible bytes. */
 async function buildZip(opts: { skip?: string; extra?: Record<string, string>; padMb?: number } = {}): Promise<Buffer> {
   const zip = new JSZip()
   addDir(zip, PKG, '')

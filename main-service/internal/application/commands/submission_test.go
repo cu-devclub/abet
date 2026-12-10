@@ -205,7 +205,7 @@ var _ = Describe("UploadSubmissionHandler", func() {
 		Expect(job.CoverKey).To(Equal("covers/" + currID.String() + ".pdf"))
 	})
 
-	It("marks a package with errors invalid, never stores the zip and publishes nothing", func() {
+	It("marks a course folder with errors invalid, never stores the zip and publishes nothing", func() {
 		allowUpload()
 		zipBytes := validPackageZip(func(f map[string][]byte) {
 			delete(f, "90-grades/overall-grades.pdf")

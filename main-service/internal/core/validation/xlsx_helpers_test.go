@@ -99,7 +99,7 @@ func validBook() *book {
 	return b
 }
 
-// withBook returns the package with metadata.xlsx replaced by the (modified) valid workbook.
+// withBook returns the course folder with metadata.xlsx replaced by the (modified) valid workbook.
 func (p pkg) withBook(edit func(b *book)) pkg {
 	b := validBook()
 	if edit != nil {

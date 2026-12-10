@@ -165,7 +165,7 @@ var _ = Describe("submissions and templates over HTTP", func() {
 			Expect(decode(w)).To(Equal(map[string]any{"error": "forbidden"}))
 		})
 
-		It("answers 201 with the exact Submission JSON (invalid package: immediate issues, no job)", func() {
+		It("answers 201 with the exact Submission JSON (invalid course folder: immediate issues, no job)", func() {
 			login(domain.RoleSuperAdmin)
 			repo.EXPECT().GetOffering(gomock.Any(), offID).Return(&off, nil)
 			var created *domain.Submission
@@ -349,7 +349,7 @@ var _ = Describe("submissions and templates over HTTP", func() {
 				Expect(w.Body.String()).To(Equal(want))
 			}
 		})
-		It("serves the instructor package zip to any authenticated user and requires authentication", func() {
+		It("serves the course folder zip to any authenticated user and requires authentication", func() {
 			login(domain.RoleInstructor)
 			w := serve(httptest.NewRequest(http.MethodGet, "/api/v1/templates/instructor-package.zip", nil))
 			Expect(w.Code).To(Equal(http.StatusOK))

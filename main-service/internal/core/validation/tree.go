@@ -155,7 +155,7 @@ func findWrapped(root *node) *node {
 	return root
 }
 
-// isOldLayout reports the previous CSV package layout (00-meta, 01-syllabus or 03-schedule folders).
+// isOldLayout reports the previous CSV course folder layout (00-meta, 01-syllabus or 03-schedule folders).
 func (n *node) isOldLayout() bool {
 	for _, s := range legacySubdirs {
 		if n.hasDir(s) {

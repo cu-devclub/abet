@@ -20,7 +20,7 @@ import (
 	"abet/main-service/internal/core/port"
 )
 
-// ZipRoot is the folder name every entry of the instructor package zip lives in.
+// ZipRoot is the folder name every entry of the course folder zip lives in.
 const ZipRoot = "course-id-course-name"
 
 var mappingHeader = []string{"course id", "course name", "semester", "user email", "user role", "upload permission", "download permission"}
@@ -107,7 +107,7 @@ func (s *Service) CourseMappingXLSX(example bool) ([]byte, error) {
 }
 
 // WriteInstructorPackage streams the custom template if one exists; otherwise (or on any storage error, so the
-// download never breaks) the package directory as a zip as a zip (below "course-id-course-name/" unless it already has that folder).
+// download never breaks) the course folder directory as a zip as a zip (below "course-id-course-name/" unless it already has that folder).
 func (s *Service) WriteInstructorPackage(w io.Writer) error {
 	if s.storage != nil {
 		rc, _, err := s.storage.Get(context.Background(), port.CourseTemplateKey)
@@ -122,10 +122,10 @@ func (s *Service) WriteInstructorPackage(w io.Writer) error {
 	}
 	info, err := os.Stat(s.packageDir)
 	if err != nil {
-		return fmt.Errorf("instructor package directory %q is not available: %w", s.packageDir, err)
+		return fmt.Errorf("course folder directory %q is not available: %w", s.packageDir, err)
 	}
 	if !info.IsDir() {
-		return fmt.Errorf("instructor package path %q is not a directory", s.packageDir)
+		return fmt.Errorf("course folder path %q is not a directory", s.packageDir)
 	}
 	// A folder that already holds course-id-course-name/ is zipped as-is; a bare course folder gets the wrapper.
 	prefix := ZipRoot

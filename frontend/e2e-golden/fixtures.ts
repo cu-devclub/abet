@@ -70,7 +70,7 @@ const access = [
 ]
 
 const submission = (id: string, offeringId: string, status: string, errors: number, warnings: number, at: string) => ({
-  id, offering_id: offeringId, status, original_filename: 'course-package.zip', size_bytes: 12_582_912,
+  id, offering_id: offeringId, status, original_filename: 'course-folder.zip', size_bytes: 12_582_912,
   uploaded_by: { id: 'i1', name: 'Niran Instructor', email: 'niran@example.edu' },
   error_count: errors, warning_count: warnings, created_at: at, completed_at: at,
 })
@@ -90,7 +90,7 @@ const portfolios = [
 ]
 
 const issues = [
-  { severity: 'error', stage: 'missing', code: 'E_MISSING_SYLLABUS', title: 'Missing syllabus', description: 'The course syllabus PDF was not found in the package.', location: '01-meta/', suggested_fix: 'Add syllabus.pdf to the 01-meta folder.' },
+  { severity: 'error', stage: 'missing', code: 'E_MISSING_SYLLABUS', title: 'Missing syllabus', description: 'The course syllabus PDF was not found in the course folder.', location: '01-meta/', suggested_fix: 'Add syllabus.pdf to the 01-meta folder.' },
   { severity: 'error', stage: 'csv', code: 'E_METADATA_ROW', title: 'Course title is empty', description: 'The course_title cell in metadata.xlsx is blank.', location: '01-meta/metadata.xlsx', suggested_fix: 'Fill in the course title and upload again.' },
   { severity: 'warning', stage: 'naming', code: 'W_FILE_NAME', title: 'Unusual file name', description: 'Exam file name does not follow the naming guide.', location: '03-exams/Midterm final.pdf', suggested_fix: '' },
 ]

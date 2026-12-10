@@ -70,7 +70,7 @@ test.describe('instructor: upload a portfolio', () => {
     await api.dispose()
   })
 
-  test('invalid package → issues modal opens immediately, nothing is queued', async ({ page }) => {
+  test('invalid course folder → issues modal opens immediately, nothing is queued', async ({ page }) => {
     const uploadsBefore = mcList('uploads/')
     await page.goto(`/portfolios?dept=${org.dept.id}&cur=${org.curr.id}&year=${YEAR}`)
     await expect(rowOf(page, codes.invalid)).toContainText('No Files')
@@ -109,7 +109,7 @@ test.describe('instructor: upload a portfolio', () => {
     expect(row.latest_submission.status).toBe('invalid')
     expect(row.latest_submission.error_count).toBeGreaterThan(0)
     expect(row.pdf_available).toBe(false)
-    // storage: an invalid package never reaches MinIO
+    // storage: an invalid course folder never reaches MinIO
     expect(mcList('uploads/')).toEqual(uploadsBefore)
     expect(mcList(`uploads/${row.latest_submission.id}.zip`)).toEqual([])
 

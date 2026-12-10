@@ -135,7 +135,7 @@ CSV generator scripts, messages/descriptions/fixes in `messages.go`. Deliberate 
 SRS-driven): the 5 "artifact-only" folders are errors when missing (the worker would auto-create them), an empty schedule is an error
 (SRS 7.4), junk is only `__MACOSX`, `.DS_Store`, `._*` (exactly the worker's list), unknown files are errors (the worker auto-repairs
 them), `INCOMPLETE_DOCUMENT` findings are warnings only. Limits: more than 2000 entries or more than 1 GB uncompressed -> `ZIP_TOO_LARGE`.
-Fixture: `internal/core/validation/testdata/package` (the portfolio-service instructor package with a filled schedule CSV; the worker
+Fixture: `internal/core/validation/testdata/package` (the portfolio-service course folder with a filled schedule CSV; the worker
 builds it into a 128-page PDF).
 
 Bulk download streams `archive/zip` straight into the response (PDFs stored, not recompressed) after all checks ran; unavailable,

@@ -83,7 +83,7 @@ var _ = Describe("ParseWorkerFailure", func() {
 // Captured from the real worker (abet-portfolio-service) during the T05 end-to-end run: the error text starts with the
 // pipeline's log output, then the SystemExit message with the "Errors:" block, then the validation report.
 var _ = Describe("ParseWorkerFailure with real worker output", func() {
-	It("parses the validation failure of a package the worker rejects", func() {
+	It("parses the validation failure of a course folder the worker rejects", func() {
 		text := "Pipeline processing failed for job probe-0001: 2026-10-09 15:39:13,111 [INFO] [Config] Connecting to MariaDB at abet-mariadb:3306 (DB: 'abet_db')...\n" +
 			"2026-10-09 15:39:13,158 [WARNING] [Config] MariaDB unavailable. Falling back to settings.json...\n" +
 			"2026-10-09 15:39:13,195 [INFO] [Config] Initial validation failed for probe with 4 error(s). Attempting auto-repair...\n" +

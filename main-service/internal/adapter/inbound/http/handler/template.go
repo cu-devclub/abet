@@ -32,7 +32,7 @@ func (h *TemplateHandler) InstructorPackage(c *gin.Context) {
 	hdr.Set("Cache-Control", "private, no-store")
 	c.Status(http.StatusOK)
 	if err := h.templates.WriteInstructorPackage(c.Writer); err != nil {
-		slog.ErrorContext(c.Request.Context(), "instructor package download failed", "error", err)
+		slog.ErrorContext(c.Request.Context(), "course folder download failed", "error", err)
 	}
 }
 

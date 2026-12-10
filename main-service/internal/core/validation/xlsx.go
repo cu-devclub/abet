@@ -13,7 +13,7 @@ import (
 	"github.com/xuri/excelize/v2"
 )
 
-// MetadataPath is the one file every course package must contain (package-relative).
+// MetadataPath is the one file every course folder must contain (relative to the course folder).
 const MetadataPath = "01-meta/metadata.xlsx"
 
 const (

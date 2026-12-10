@@ -13,7 +13,7 @@ var _ = Describe("metadata.xlsx", func() {
 	var fx pkg
 	BeforeEach(func() { fx = loadFixture() })
 
-	// errs runs the package with an edited workbook and returns the error issues.
+	// errs runs the course folder with an edited workbook and returns the error issues.
 	errs := func(edit func(b *book)) []domain.Issue {
 		return errorsOf(run(fx.clone().withBook(edit), courseCode))
 	}
@@ -25,7 +25,7 @@ var _ = Describe("metadata.xlsx", func() {
 		return r
 	}
 
-	Describe("package level", func() {
+	Describe("course folder level", func() {
 		It("accepts the valid workbook, with numeric course ids like 1234567.0", func() {
 			Expect(run(fx, courseCode)).To(BeEmpty())
 		})

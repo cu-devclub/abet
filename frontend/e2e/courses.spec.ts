@@ -178,7 +178,7 @@ test.describe('super admin: courses & CSV import', () => {
     const offB = first.find((o) => o.course_code === `${tag}B`)!
     const sub = await json(
       await api.post(`${MAIN_API}/offerings/${offB.id}/submissions`, {
-        multipart: { file: { name: 'package.zip', mimeType: 'application/zip', buffer: await template.body() } },
+        multipart: { file: { name: 'course-folder.zip', mimeType: 'application/zip', buffer: await template.body() } },
       }),
       201,
     )

@@ -82,7 +82,7 @@ var _ = Describe("submission use cases against a mocked Storage", func() {
 			tmpEmpty()
 		})
 
-		It("never touches the bucket for a non-zip or an invalid package", func() {
+		It("never touches the bucket for a non-zip or an invalid course folder", func() {
 			_, err := upload([]byte("not a zip"))
 			Expect(err).To(MatchError(domain.ErrInvalidInput))
 			tmpEmpty()

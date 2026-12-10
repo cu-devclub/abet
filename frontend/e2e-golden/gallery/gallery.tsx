@@ -572,7 +572,7 @@ const REGISTRY: Record<string, Record<string, () => ReactNode>> = {
   PageHeader: {
     'title-only': () => <PageHeader title="Courses" />,
     'subtitle-and-actions': () => (
-      <PageHeader title="Course Portfolios" subtitle="Upload and download portfolio packages." actions={<><Button variant="secondary" icon={Download}>Template</Button><Button icon={Plus}>Add course</Button></>} />
+      <PageHeader title="Course Portfolios" subtitle="Upload and download course folders." actions={<><Button variant="secondary" icon={Download}>Template</Button><Button icon={Plus}>Add course</Button></>} />
     ),
   },
   Sidebar: {

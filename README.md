@@ -5,7 +5,7 @@ A web system for the Faculty of Science, Chulalongkorn University. Course instru
 and a background worker builds one ABET-style PDF from it.
 
 - **Login** with an `@chula.ac.th` Google account. Only users added to the system beforehand can sign in.
-- **Upload** a folder or a `.zip`. Errors and warnings show at once; a valid package is queued and built into a PDF (LaTeX).
+- **Upload** a folder or a `.zip`. Errors and warnings show at once; a valid course folder is queued and built into a PDF (LaTeX).
 - **Download** single PDFs, or many at once as one zip.
 - **Manage** (admins): users, course offerings, upload/download access (one by one or with a mapping CSV), and a cover page per curriculum.
 
