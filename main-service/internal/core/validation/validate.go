@@ -107,7 +107,7 @@ func Validate(r io.ReaderAt, size int64, expectedCourseCode string) []domain.Iss
 		return []domain.Issue{*issue}
 	}
 	if course.isOldLayout() {
-		return []domain.Issue{errIssue(CodeOldFormat, "Old package format — download the new template", "")}
+		return []domain.Issue{errIssue(CodeOldFormat, "Old course folder format — download the new template", "")}
 	}
 	v.checkStructure(course)
 	v.checkFiles(course, "")

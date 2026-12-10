@@ -245,7 +245,7 @@ export function ImportMappingModal({ curriculum, year, onClose }: ImportMappingM
     <Modal
       isOpen
       onClose={onClose}
-      title="Add/Import courses"
+      title="Import courses"
       maxWidth="max-w-4xl"
       footer={
         <>

@@ -40,7 +40,19 @@ function setup() {
     'GET /offerings/years': { items: [2026], current: 2026 },
     'GET /departments': { items: [ref('d1', 'MATH-CS', 'Math and CS')] },
     'GET /curricula': { items: [{ ...ref('cur1', 'CS', 'Computer Science'), department: ref('d1', 'MATH-CS', 'Math and CS') }] },
-    'GET /offerings': { items: [offering({}), offering({ id: 'o2', course_code: '2301107', course_name: 'Calculus I', semester: 1, instructor_count: 0, has_submissions: false })] },
+    'GET /offerings': {
+      items: [
+        offering({}),
+        offering({
+          id: 'o2',
+          course_code: '2301107',
+          course_name: 'Calculus I',
+          semester: 1,
+          instructor_count: 0,
+          has_submissions: false,
+        }),
+      ],
+    },
     'GET /offerings/o1/access': {
       items: [
         entry({}),
@@ -101,7 +113,7 @@ describe('CoursesPage', () => {
     await user.click(screen.getByRole('checkbox', { name: 'Select 2301170' }))
     await user.click(screen.getByRole('button', { name: /Delete selected courses \(1\)/ }))
     const dialog = await screen.findByRole('dialog', { name: 'Delete course 2301170?' })
-    expect(within(dialog).getByText(/Warning: uploaded course packages will be lost/)).toBeInTheDocument()
+    expect(within(dialog).getByText(/Warning: uploaded course folders will be lost/)).toBeInTheDocument()
     expect(within(dialog).getByText('2301170 - Computer Programming')).toBeInTheDocument()
   })
 
@@ -109,6 +121,6 @@ describe('CoursesPage', () => {
     setup()
     renderApp(<CoursesPage />, '/courses')
     expect(await screen.findByText(/Select a department and curriculum above/)).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Add/Import courses' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Import courses' })).not.toBeInTheDocument()
   })
 })

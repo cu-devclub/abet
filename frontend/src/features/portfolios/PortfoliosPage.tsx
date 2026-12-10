@@ -107,7 +107,7 @@ export function PortfoliosPage() {
     const row = uploadRow
     setUploadRow(null)
     if (submission.status === 'invalid' && row) setIssues({ row, submissionId: submission.id })
-    else toast.success('Course package uploaded — generating the portfolio PDF.')
+    else toast.success('Course folder uploaded — generating the portfolio PDF.')
   }
 
   const openIssues = (row: PortfolioRow) => {
@@ -141,7 +141,7 @@ export function PortfoliosPage() {
               variant="secondary"
               icon={FolderDown}
               loading={template.isPending}
-              title="A zip with the folder structure and metadata.xlsx to fill in before you upload a course package"
+              title="A zip with the folder structure and metadata.xlsx to fill in before you upload a course folder"
               onClick={() =>
                 template.mutate('instructor-package.zip', {
                   onSuccess: () => toast.success('Downloaded the folder template (course-template.zip).'),

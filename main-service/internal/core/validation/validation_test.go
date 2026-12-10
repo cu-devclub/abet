@@ -203,7 +203,7 @@ var _ = Describe("Validate", func() {
 			issues := run(p, courseCode)
 			Expect(titles(errorsOf(issues))).To(ConsistOf("Missing required folder: 90-grades", "Missing required file: 90-grades/overall-grades.pdf"))
 			Expect(issues[0].Stage).To(Equal(domain.StageMissing))
-			Expect(issues[0].Description).To(ContainSubstring("required course folders"))
+			Expect(issues[0].Description).To(ContainSubstring("required folders"))
 		})
 		It("MISSING_FILE when overall-grades.pdf is absent", func() {
 			p := fx.clone().without("90-grades/overall-grades.pdf")

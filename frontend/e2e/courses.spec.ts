@@ -10,7 +10,7 @@ const coursesUrl = (org: Org) => `/courses?dept=${org.dept.id}&cur=${org.curr.id
 
 async function openImport(page: Page, org: Org) {
   await page.goto(coursesUrl(org))
-  await page.getByRole('button', { name: 'Add/Import courses' }).click()
+  await page.getByRole('button', { name: 'Import courses' }).click()
   await expect(page.getByRole('dialog').getByText(`Importing into E2E Curr ${org.curr.code} · ${YEAR}`)).toBeVisible()
 }
 
@@ -66,7 +66,10 @@ test.describe('super admin: courses & CSV import', () => {
     await edit.getByRole('button', { name: 'Save course' }).click()
     await expect(page.getByRole('row', { name: new RegExp(`${tag}1`) })).toContainText('Renamed Course')
 
-    await page.getByRole('row', { name: new RegExp(`${tag}1`) }).getByRole('button', { name: `Edit course ${tag}1` }).click()
+    await page
+      .getByRole('row', { name: new RegExp(`${tag}1`) })
+      .getByRole('button', { name: `Edit course ${tag}1` })
+      .click()
     await page.getByRole('dialog', { name: 'Edit course' }).getByRole('button', { name: 'Delete course' }).click()
     await page.getByRole('dialog').filter({ hasText: 'Are you sure' }).getByRole('button', { name: 'Delete course' }).click()
     await expect(page.getByRole('row', { name: new RegExp(`${tag}1`) })).toHaveCount(0)
@@ -75,7 +78,13 @@ test.describe('super admin: courses & CSV import', () => {
   test('assign / edit / remove access on an offering', async ({ page }) => {
     const created = await json(
       await api.post(`${MAIN_API}/offerings`, {
-        data: { course_code: `${tag}2`, course_name: 'Access Course', curriculum_id: org.curr.id, academic_year: YEAR, semester: 1 },
+        data: {
+          course_code: `${tag}2`,
+          course_name: 'Access Course',
+          curriculum_id: org.curr.id,
+          academic_year: YEAR,
+          semester: 1,
+        },
       }),
       201,
     )
@@ -88,7 +97,9 @@ test.describe('super admin: courses & CSV import', () => {
     await dialog.getByRole('button', { name: 'Assign user' }).click()
     await expect(dialog).toBeHidden()
     const explicit = async () =>
-      (await json(await api.get(`${MAIN_API}/offerings/${created.id}/access`), 200)).items.filter((a: { is_default: boolean }) => !a.is_default)
+      (await json(await api.get(`${MAIN_API}/offerings/${created.id}/access`), 200)).items.filter(
+        (a: { is_default: boolean }) => !a.is_default,
+      )
     expect(await explicit()).toMatchObject([{ email: 'instructor2@chula.ac.th', can_upload: true, can_download: true }])
 
     await page.getByRole('button', { name: 'Edit access of instructor2@chula.ac.th' }).click()
@@ -108,7 +119,10 @@ test.describe('super admin: courses & CSV import', () => {
     await dialog.getByLabel('Mapping file (XLSX or CSV)').setInputFiles({
       name: 'bad.csv',
       mimeType: 'text/csv',
-      buffer: csv(`${tag}X,Bad Semester,9,person@chula.ac.th,Instructor,Yes,No`, `${tag}Y,Bad Domain,1,person@gmail.com,Instructor,Yes,No`),
+      buffer: csv(
+        `${tag}X,Bad Semester,9,person@chula.ac.th,Instructor,Yes,No`,
+        `${tag}Y,Bad Domain,1,person@gmail.com,Instructor,Yes,No`,
+      ),
     })
     await expect(dialog.getByText(/errors? found/i)).toBeVisible()
     await expect(dialog.getByText(/Row 2:/)).toBeVisible()
@@ -119,7 +133,9 @@ test.describe('super admin: courses & CSV import', () => {
   test('header-only CSV is reported as "no data rows"', async ({ page }) => {
     await openImport(page, org)
     const dialog = page.getByRole('dialog')
-    await dialog.getByLabel('Mapping file (XLSX or CSV)').setInputFiles({ name: 'empty.csv', mimeType: 'text/csv', buffer: csv() })
+    await dialog
+      .getByLabel('Mapping file (XLSX or CSV)')
+      .setInputFiles({ name: 'empty.csv', mimeType: 'text/csv', buffer: csv() })
     await expect(dialog.getByText(/no data rows/i)).toBeVisible()
     await expect(dialog.getByRole('button', { name: 'Import courses and permissions' })).toBeDisabled()
   })
@@ -147,7 +163,12 @@ test.describe('super admin: courses & CSV import', () => {
     await confirmImport(dialog)
     await expect(dialog).toBeHidden()
     const first = await offeringsOf(api, org)
-    expect(first.map((o) => `${o.course_code}/${o.semester}`).sort()).toEqual([`${tag}A/1`, `${tag}B/1`, `${tag}C/1`, `${tag}D/2`])
+    expect(first.map((o) => `${o.course_code}/${o.semester}`).sort()).toEqual([
+      `${tag}A/1`,
+      `${tag}B/1`,
+      `${tag}C/1`,
+      `${tag}D/2`,
+    ])
     const users = await json(await api.get(`${MAIN_API}/users?search=${tag.toLowerCase()}`), 200)
     expect(users.items.map((u: { email: string }) => u.email)).toEqual([newUser])
 
@@ -184,7 +205,11 @@ test.describe('super admin: courses & CSV import', () => {
     expect(second.find((o) => o.course_code === `${tag}A`)?.course_name).toBe('Alpha Renamed')
     expect(second.find((o) => o.course_code === `${tag}B`)?.has_submissions).toBe(true)
     // D9: B kept but its access rows were cleared
-    expect((await json(await api.get(`${MAIN_API}/offerings/${offB.id}/access`), 200)).items.filter((a: { is_default: boolean }) => !a.is_default)).toHaveLength(0)
+    expect(
+      (await json(await api.get(`${MAIN_API}/offerings/${offB.id}/access`), 200)).items.filter(
+        (a: { is_default: boolean }) => !a.is_default,
+      ),
+    ).toHaveLength(0)
 
     // the page reflects the result
     await page.reload()

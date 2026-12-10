@@ -81,7 +81,11 @@ export function CoursesPage() {
           actions={
             <>
               {selectedOfferings.length > 0 && (
-                <Button variant="danger" icon={Trash2} onClick={() => setDialog({ kind: 'delete', offerings: selectedOfferings })}>
+                <Button
+                  variant="danger"
+                  icon={Trash2}
+                  onClick={() => setDialog({ kind: 'delete', offerings: selectedOfferings })}
+                >
                   Delete selected courses ({selectedOfferings.length})
                 </Button>
               )}
@@ -100,12 +104,15 @@ export function CoursesPage() {
             <div className="flex flex-wrap items-center gap-3">
               <span className="text-xs text-gray-500">Import the courses and permissions from an XLSX file.</span>
               <Button icon={Plus} onClick={() => setDialog({ kind: 'import' })} disabled={year === undefined || org.isLoading}>
-                Add/Import courses
+                Import courses
               </Button>
             </div>
           </div>
 
-          <p className="text-sm text-gray-500">Set up the courses offered each semester and choose which instructors and staff can upload or download each course's portfolio.</p>
+          <p className="text-sm text-gray-500">
+            Set up the courses offered each semester and choose which instructors and staff can upload or download each course's
+            portfolio.
+          </p>
 
           <FilterToolbar
             search={filters.search}
@@ -168,7 +175,9 @@ export function CoursesPage() {
         />
       )}
       {dialog?.kind === 'assign' && <AssignUserModal offering={dialog.offering} entries={dialog.entries} onClose={closeDialog} />}
-      {dialog?.kind === 'edit-access' && <EditAccessModal offering={dialog.offering} entry={dialog.entry} onClose={closeDialog} />}
+      {dialog?.kind === 'edit-access' && (
+        <EditAccessModal offering={dialog.offering} entry={dialog.entry} onClose={closeDialog} />
+      )}
     </div>
   )
 }

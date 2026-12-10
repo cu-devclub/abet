@@ -78,7 +78,7 @@ export function UploadPortfolioModal({ row, onClose, onUploaded }: UploadPortfol
     <Modal
       isOpen
       onClose={onClose}
-      title="Upload course package"
+      title="Upload course folder"
       footer={
         <>
           <Button variant="secondary" onClick={onClose} disabled={upload.isPending}>
@@ -119,12 +119,13 @@ export function UploadPortfolioModal({ row, onClose, onUploaded }: UploadPortfol
         {error && <Alert>{error}</Alert>}
 
         <p className="text-sm text-gray-600">
-          Upload the folder you filled in from the course template. It is checked for problems, then the course portfolio PDF is generated.
+          Upload the folder you filled in from the course template. It is checked for problems, then the course portfolio PDF is
+          generated.
         </p>
 
         <div>
           <div className="flex items-center justify-between mb-2">
-            <span className="block text-sm font-medium text-gray-700">Course package (folder)</span>
+            <span className="block text-sm font-medium text-gray-700">Course folder</span>
             <button
               type="button"
               onClick={() => template.mutate('instructor-package.zip')}
@@ -150,7 +151,7 @@ export function UploadPortfolioModal({ row, onClose, onUploaded }: UploadPortfol
                 type="button"
                 onClick={() => setFile(null)}
                 disabled={busy}
-                aria-label="Remove selected course package"
+                aria-label="Remove selected course folder"
                 className="p-1 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors cursor-pointer shrink-0 ml-2"
               >
                 <Trash2 size={16} />

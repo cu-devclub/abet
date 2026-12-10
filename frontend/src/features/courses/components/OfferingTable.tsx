@@ -60,11 +60,22 @@ export function OfferingTable({
             <span className="sr-only">Expand</span>
           </Th>
           <Th className="w-10 px-3">
-            <Checkbox checked={allSelected} onChange={onToggleSelectAll} aria-label={allSelected ? 'Deselect all' : 'Select all'} />
+            <Checkbox
+              checked={allSelected}
+              onChange={onToggleSelectAll}
+              aria-label={allSelected ? 'Deselect all' : 'Select all'}
+            />
           </Th>
           <SortableTh label="Course ID" field="id" sort={sort} />
           <SortableTh label="Course Name" field="name" sort={sort} />
-          <ColumnFilterTh label="Semester" field="semester" sort={sort} options={SEMESTER_FILTER_OPTIONS} selected={semesters} onChange={onSemestersChange} />
+          <ColumnFilterTh
+            label="Semester"
+            field="semester"
+            sort={sort}
+            options={SEMESTER_FILTER_OPTIONS}
+            selected={semesters}
+            onChange={onSemestersChange}
+          />
           <Th align="right">Actions</Th>
         </tr>
       </thead>
@@ -102,14 +113,26 @@ export function OfferingTable({
                     title={isExpanded ? 'Collapse assigned users' : 'Expand assigned users'}
                     className="p-1 rounded-md text-gray-400 hover:text-indigo-600 hover:bg-indigo-50 transition-colors cursor-pointer"
                   >
-                    <ChevronRight size={16} className={cn('transition-transform duration-200', isExpanded ? 'rotate-90 text-indigo-600' : 'text-gray-400')} />
+                    <ChevronRight
+                      size={16}
+                      className={cn(
+                        'transition-transform duration-200',
+                        isExpanded ? 'rotate-90 text-indigo-600' : 'text-gray-400',
+                      )}
+                    />
                   </button>
                 </td>
                 <td className="px-3 py-4 whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
-                  <Checkbox checked={isSelected} onChange={() => onToggleSelect(offering.id)} aria-label={`Select ${offering.course_code}`} />
+                  <Checkbox
+                    checked={isSelected}
+                    onChange={() => onToggleSelect(offering.id)}
+                    aria-label={`Select ${offering.course_code}`}
+                  />
                 </td>
                 <td className="px-5 py-4 whitespace-nowrap text-sm font-semibold text-indigo-700">
-                  <span className="bg-indigo-50 px-2.5 py-1 rounded-md text-xs tracking-wider uppercase">{offering.course_code}</span>
+                  <span className="bg-indigo-50 px-2.5 py-1 rounded-md text-xs tracking-wider uppercase">
+                    {offering.course_code}
+                  </span>
                 </td>
                 <td className="px-5 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
                   <div className="flex items-center gap-2">
@@ -128,7 +151,11 @@ export function OfferingTable({
                             ? 'bg-indigo-100 text-indigo-800'
                             : 'bg-gray-100 hover:bg-indigo-50 text-gray-600 hover:text-indigo-700',
                       )}
-                      title={unassigned ? 'No instructor or staff can upload or download this course yet. Click to assign someone.' : 'Click to see who can upload or download this course'}
+                      title={
+                        unassigned
+                          ? 'No instructor or staff can upload or download this course yet. Click to assign someone.'
+                          : 'Click to see who can upload or download this course'
+                      }
                     >
                       {unassigned ? (
                         <>
@@ -147,16 +174,27 @@ export function OfferingTable({
                   </div>
                 </td>
                 <td className="px-5 py-4 whitespace-nowrap text-sm text-gray-600">
-                  <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-gray-100 text-gray-700">{semesterText(offering.semester)}</span>
+                  <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-gray-100 text-gray-700">
+                    {semesterText(offering.semester)}
+                  </span>
                 </td>
                 <td className="px-5 py-4 whitespace-nowrap text-right" onClick={(e) => e.stopPropagation()}>
-                  <IconButton icon={Edit2} label={`Edit course ${offering.course_code}`} size={13} onClick={() => onEdit(offering)} />
+                  <IconButton
+                    icon={Edit2}
+                    label={`Edit course ${offering.course_code}`}
+                    size={13}
+                    onClick={() => onEdit(offering)}
+                  />
                 </td>
               </tr>
               {isExpanded && (
                 <tr className="bg-slate-50/70 border-b border-gray-200">
                   <td colSpan={COLUMNS} className="p-0">
-                    <AccessSubTable offering={offering} onAssign={(entries) => onAssign(offering, entries)} onEdit={(entry) => onEditAccess(offering, entry)} />
+                    <AccessSubTable
+                      offering={offering}
+                      onAssign={(entries) => onAssign(offering, entries)}
+                      onEdit={(entry) => onEditAccess(offering, entry)}
+                    />
                   </td>
                 </tr>
               )}
@@ -169,7 +207,7 @@ export function OfferingTable({
               <EmptyState>
                 {hasContext
                   ? 'No matching course found'
-                  : `No courses for ${year} yet. Choose a department and curriculum above, then use "Add/Import courses".`}
+                  : `No courses for ${year} yet. Choose a department and curriculum above, then use "Import courses".`}
               </EmptyState>
             </td>
           </tr>

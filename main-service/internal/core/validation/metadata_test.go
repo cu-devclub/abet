@@ -37,7 +37,7 @@ var _ = Describe("metadata.xlsx", func() {
 			p := fx.clone().with("00-meta/instructor_course_identity_template.csv", "a\n").with("01-syllabus/x.csv", "a\n")
 			issues := run(p, courseCode)
 			Expect(codes(issues)).To(ConsistOf("OLD_PACKAGE_FORMAT"))
-			Expect(issues[0].Title).To(ContainSubstring("Old package format"))
+			Expect(issues[0].Title).To(ContainSubstring("Old course folder format"))
 			Expect(issues[0].Title).To(ContainSubstring("download the new template"))
 		})
 		It("rejects the old layout even inside a wrapper folder and without the new folders", func() {

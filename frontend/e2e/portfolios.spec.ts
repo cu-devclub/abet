@@ -75,7 +75,7 @@ test.describe('instructor: upload a portfolio', () => {
     await page.goto(`/portfolios?dept=${org.dept.id}&cur=${org.curr.id}&year=${YEAR}`)
     await expect(rowOf(page, codes.invalid)).toContainText('No Files')
     await rowOf(page, codes.invalid)
-      .getByRole('button', { name: /^(Upload|Re-upload) course package$/ })
+      .getByRole('button', { name: /^(Upload|Re-upload) course folder$/ })
       .click()
 
     // the unfilled template is INVALID on purpose (SCHEDULE_EMPTY)
@@ -95,7 +95,7 @@ test.describe('instructor: upload a portfolio', () => {
     await dialog.getByLabel('Portfolio .zip (folder)').setInputFiles(courseFolder)
     await dialog.getByRole('button', { name: 'Upload and generate PDF' }).click()
 
-    const issues = page.getByRole('dialog', { name: 'Problems found in the course package' })
+    const issues = page.getByRole('dialog', { name: 'Problems found in the course folder' })
     await expect(issues).toBeVisible()
     await expect(issues.getByRole('region', { name: 'Errors' }).or(issues.locator('section[aria-label="Errors"]'))).toContainText(
       /schedule/i,
@@ -115,9 +115,9 @@ test.describe('instructor: upload a portfolio', () => {
 
     // the failed badge re-opens the modal with the stored issues; Re-upload is offered
     await rowOf(page, codes.invalid).getByRole('button', { name: 'View Processing Errors' }).click()
-    await expect(page.getByRole('dialog', { name: 'Problems found in the course package' })).toBeVisible()
+    await expect(page.getByRole('dialog', { name: 'Problems found in the course folder' })).toBeVisible()
     await expect(
-      page.getByRole('dialog', { name: 'Problems found in the course package' }).getByRole('button', { name: /Re-upload/ }),
+      page.getByRole('dialog', { name: 'Problems found in the course folder' }).getByRole('button', { name: /Re-upload/ }),
     ).toBeVisible()
   })
 
@@ -126,7 +126,7 @@ test.describe('instructor: upload a portfolio', () => {
     await page.goto(`/portfolios?dept=${org.dept.id}&cur=${org.curr.id}&year=${YEAR}`)
     await expect(rowOf(page, codes.valid)).toContainText('No Files')
     await rowOf(page, codes.valid)
-      .getByRole('button', { name: /^(Upload|Re-upload) course package$/ })
+      .getByRole('button', { name: /^(Upload|Re-upload) course folder$/ })
       .click()
 
     // the folder input is the real browser path: the page zips the folder itself with jszip
@@ -135,7 +135,7 @@ test.describe('instructor: upload a portfolio', () => {
     await expect(dialog.getByRole('button', { name: 'Upload and generate PDF' })).toBeEnabled({ timeout: 90_000 }) // in-browser zipping of the folder
     await dialog.getByRole('button', { name: 'Upload and generate PDF' }).click()
 
-    await expect(page.getByText('Course package uploaded — generating the portfolio PDF.')).toBeVisible()
+    await expect(page.getByText('Course folder uploaded — generating the portfolio PDF.')).toBeVisible()
     await expect(page.getByRole('dialog')).toBeHidden()
     await expect(rowOf(page, codes.valid)).toContainText(/Processing|Generated/)
     // polling (5 s) flips the badge on its own

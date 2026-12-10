@@ -24,7 +24,8 @@ export function ConfirmDeleteModal({ offerings, onClose, onDeleted }: ConfirmDel
       onDeleted(ids)
       onClose()
     }
-    if (single) removeOne.mutate(single.id, { onSuccess: () => done(`Deleted course ${single.course_code} - ${single.course_name}.`) })
+    if (single)
+      removeOne.mutate(single.id, { onSuccess: () => done(`Deleted course ${single.course_code} - ${single.course_name}.`) })
     else removeMany.mutate(ids, { onSuccess: (res) => done(`Deleted ${res.deleted} course(s).`) })
   }
 
@@ -43,9 +44,10 @@ export function ConfirmDeleteModal({ offerings, onClose, onDeleted }: ConfirmDel
             <div className="flex items-start">
               <AlertCircle className="w-5 h-5 text-red-600 mr-2 shrink-0 mt-0.5" />
               <div>
-                <p className="font-semibold text-sm">Warning: uploaded course packages will be lost</p>
+                <p className="font-semibold text-sm">Warning: uploaded course folders will be lost</p>
                 <p className="text-xs text-red-700 mt-1">
-                  The following course(s) already have uploaded course packages. Deleting them permanently removes those packages and their generated portfolio PDFs:
+                  The following course(s) already have uploaded course folders. Deleting them permanently removes those folders
+                  and their generated portfolio PDFs:
                 </p>
               </div>
             </div>

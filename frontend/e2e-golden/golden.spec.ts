@@ -71,17 +71,19 @@ test.describe('Course Portfolios', () => {
     await shot(page, 'portfolios-empty', missed)
   })
 
-  test('modal: Upload course package', async ({ page }) => {
+  test('modal: Upload course folder', async ({ page }) => {
     const missed = await open(page, 'instructor', '/portfolios?dept=d1&cur=c1')
-    await row(page, '2110101').getByRole('button', { name: 'Upload course package' }).click()
-    await expect(page.getByRole('dialog', { name: 'Upload course package' })).toBeVisible()
+    await row(page, '2110101').getByRole('button', { name: 'Upload course folder' }).click()
+    await expect(page.getByRole('dialog', { name: 'Upload course folder' })).toBeVisible()
     await shot(page, 'modal-upload-course-package', missed)
   })
 
   test('modal: Problems found', async ({ page }) => {
     const missed = await open(page, 'instructor', '/portfolios?dept=d1&cur=c1')
     await row(page, '2110327').getByTitle('Click to view processing errors').click()
-    await expect(page.getByRole('dialog', { name: 'Problems found in the course package' }).getByText('Missing syllabus')).toBeVisible()
+    await expect(
+      page.getByRole('dialog', { name: 'Problems found in the course folder' }).getByText('Missing syllabus'),
+    ).toBeVisible()
     await shot(page, 'modal-problems-found', missed)
   })
 })
@@ -89,7 +91,7 @@ test.describe('Course Portfolios', () => {
 test.describe('Add courses modal', () => {
   test('Import dialog', async ({ page }) => {
     const missed = await open(page, 'super', '/courses?dept=d1&cur=c1')
-    await page.getByRole('button', { name: 'Add/Import courses' }).click()
+    await page.getByRole('button', { name: 'Import courses' }).click()
     await expect(page.getByRole('tab')).toHaveCount(0)
     await expect(page.getByText('Download blank XLSX template')).toBeVisible()
     await shot(page, 'modal-import-from-spreadsheet', missed)

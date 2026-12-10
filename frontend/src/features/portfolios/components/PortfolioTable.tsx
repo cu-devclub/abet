@@ -121,7 +121,7 @@ export function PortfolioTable({
                   {row.can_upload ? (
                     <IconButton
                       icon={UploadCloud}
-                      label={failed ? 'Re-upload course package' : 'Upload course package'}
+                      label={failed ? 'Re-upload course folder' : 'Upload course folder'}
                       tone="indigo"
                       onClick={() => onUpload(row)}
                     />

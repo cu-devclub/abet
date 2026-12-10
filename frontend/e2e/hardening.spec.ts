@@ -113,7 +113,7 @@ test.describe('H3: limits come from .env via GET /config', () => {
     const cs = (await json(await mine.get(`${MAIN_API}/curricula`), 200)).items.find((c: { code: string }) => c.code === 'CS-B')
     await page.goto(`/portfolios?dept=${cs.department.id}&cur=${cs.id}&year=${YEAR}`)
     await page
-      .getByRole('button', { name: /^(Upload|Re-upload) course package$/ })
+      .getByRole('button', { name: /^(Upload|Re-upload) course folder$/ })
       .first()
       .click()
     await expect(page.getByRole('dialog')).toContainText(`max ${cfg.max_upload_mb} MB`)
@@ -157,7 +157,7 @@ test.describe('H6: a stuck build never stays in Processing', () => {
 
       await page.goto(`/portfolios?year=${YEAR}&cur=${org.curr.id}`)
       await row('1234567')
-        .getByRole('button', { name: /^(Upload|Re-upload) course package$/ })
+        .getByRole('button', { name: /^(Upload|Re-upload) course folder$/ })
         .click()
       await page.getByRole('dialog').getByLabel('Portfolio .zip (folder)').setInputFiles(FIXTURE_DIR)
       const submitBtn = page.getByRole('dialog').getByRole('button', { name: 'Upload and generate PDF' })
@@ -167,7 +167,7 @@ test.describe('H6: a stuck build never stays in Processing', () => {
 
       await expect(row('1234567')).toContainText('Failed', { timeout: 3 * 60_000 })
       await row('1234567').getByRole('button', { name: 'View Processing Errors' }).click()
-      const issues = page.getByRole('dialog', { name: 'Problems found in the course package' })
+      const issues = page.getByRole('dialog', { name: 'Problems found in the course folder' })
       await expect(issues).toContainText('BUILD_TIMEOUT')
       await expect(issues).toContainText('PDF generation timed out')
       await issues.getByRole('button', { name: 'Close' }).first().click()

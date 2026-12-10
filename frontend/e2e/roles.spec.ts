@@ -59,7 +59,7 @@ test.describe('portfolio visibility per role', () => {
     const page = await ctx.newPage()
     await page.goto('/portfolios')
     await expect(page.getByRole('row', { name: /2301101/ }).first()).toBeVisible()
-    await expect(page.getByRole('button', { name: /(Upload|Re-upload) course package/ })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: /(Upload|Re-upload) course folder/ })).toHaveCount(0)
     await ctx.close()
   })
 })

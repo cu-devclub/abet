@@ -63,7 +63,7 @@ type causeAndFix struct {
 }
 
 var catalog = map[string]causeAndFix{
-	CodeMissingFolder:      {domain.StageMissing, "One or more of the required course folders (01-meta and 90-grades) are missing from the course package.", fixMissing},
+	CodeMissingFolder:      {domain.StageMissing, "One or more of the required folders (01-meta and 90-grades) are missing from the course folder.", fixMissing},
 	CodeMissingFile:        {domain.StageMissing, "A required file (01-meta/metadata.xlsx or 90-grades/overall-grades.pdf) is missing.", fixMissing},
 	CodeIncompleteDocument: {domain.StageMissing, "Expected course documents (such as lecture slides, assignments, quizzes, exam papers, or grade sheets) are incomplete.", fixMissing},
 
@@ -73,14 +73,14 @@ var catalog = map[string]causeAndFix{
 	CodeUnexpectedOutside:   {domain.StageStructure, "Files reside in unauthorized subdirectories.", fixStructure},
 	CodeUnexpectedNestedFil: {domain.StageStructure, "Files are nested deeper than 2 directory levels.", fixStructure},
 	CodeZipRoot:             {domain.StageStructure, "The zip must contain the course folder (or the course folders) directly; several unrelated top-level folders were found.", fixStructure},
-	CodeZipTooLarge:         {domain.StageStructure, "The archive contains too many files or expands to an unreasonable size.", "Remove unnecessary files and upload a smaller package (at most 2000 files and 1 GB uncompressed)."},
+	CodeZipTooLarge:         {domain.StageStructure, "The archive contains too many files or expands to an unreasonable size.", "Remove unnecessary files and upload a smaller course folder (at most 2000 files and 1 GB uncompressed)."},
 	CodeZipInvalid:          {domain.StageStructure, "The uploaded file could not be opened as a zip archive.", "Re-create the zip (for example by zipping the course folder again) and upload it again."},
 
 	CodeUnexpectedFileName: {domain.StageNaming, "The filename does not match the strict naming contract defined in the specifications.", fixNaming},
 	CodeInvalidPDF:         {domain.StageNaming, "The file has a .pdf extension but is corrupted, empty, or not a valid PDF.", fixNaming},
 	CodeInvalidText:        {domain.StageNaming, "The text file contains binary corruption or is not encoded in UTF-8.", fixNaming},
 
-	CodeOldFormat:           {domain.StageStructure, "The package uses the old layout (00-meta, 01-syllabus, 03-schedule and CSV templates). Only the new metadata.xlsx layout is accepted.", "Download the new template (Download Template on Course Portfolios), fill in 01-meta/metadata.xlsx and upload again."},
+	CodeOldFormat:           {domain.StageStructure, "The course folder uses the old layout (00-meta, 01-syllabus, 03-schedule and CSV templates). Only the new metadata.xlsx layout is accepted.", "Download the new template (Download Template on Course Portfolios), fill in 01-meta/metadata.xlsx and upload again."},
 	CodeXLSXUnreadable:      {domain.StageCSV, "metadata.xlsx could not be opened as an Excel workbook.", "Re-save the file as .xlsx from Excel and upload again."},
 	CodeXLSXSheetMissing:    {domain.StageCSV, "A required sheet is missing from metadata.xlsx.", fixMeta},
 	CodeXLSXColumnMissing:   {domain.StageCSV, "A required header cell was deleted or renamed.", fixMeta},
@@ -97,9 +97,9 @@ var catalog = map[string]causeAndFix{
 	CodeGradingEmpty:        {domain.StageCSV, "No grading method is filled in.", fixMeta},
 	CodeGradingMultiple:     {domain.StageCSV, "More than one grading method is filled in (A-F, norm-referenced or S/U); exactly one is allowed.", "Keep one method in the grading sheet of 01-meta/metadata.xlsx and clear the others. To explain a mixed rule, write it in the 'Remarks on assessment' row (row 17)."},
 
-	CodeBuildFailed:      {domain.StageBuild, "The portfolio build service could not generate the PDF.", "Check the files in your package against the instructor package template and upload again. If the problem persists, contact an administrator."},
-	CodeBuildValidation:  {domain.StageBuild, "The portfolio build service rejected the package during its own validation.", "Fix the problem described above and upload the package again."},
-	CodeBuildNoOutput:    {domain.StageBuild, "The portfolio build finished without producing a PDF.", "Upload the package again. If the problem persists, contact an administrator."},
+	CodeBuildFailed:      {domain.StageBuild, "The portfolio build service could not generate the PDF.", "Check the files in your course folder against the course folder template and upload again. If the problem persists, contact an administrator."},
+	CodeBuildValidation:  {domain.StageBuild, "The portfolio build service rejected the course folder during its own validation.", "Fix the problem described above and upload the course folder again."},
+	CodeBuildNoOutput:    {domain.StageBuild, "The portfolio build finished without producing a PDF.", "Upload the course folder again. If the problem persists, contact an administrator."},
 	CodeQueueUnavailable: {domain.StageBuild, "The portfolio build queue could not be reached.", "Please try again later."},
 	CodeBuildTimeout:     {domain.StageBuild, "The portfolio build service did not finish in time.", "Upload the folder again. If this keeps happening, contact the system administrator."},
 }

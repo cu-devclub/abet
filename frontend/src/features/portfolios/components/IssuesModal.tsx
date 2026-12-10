@@ -109,7 +109,7 @@ export function IssuesModal({ submissionId, courseCode, courseName, canUpload, o
     <Modal
       isOpen
       onClose={onClose}
-      title="Problems found in the course package"
+      title="Problems found in the course folder"
       maxWidth="max-w-2xl"
       footer={
         <>
@@ -118,7 +118,7 @@ export function IssuesModal({ submissionId, courseCode, courseName, canUpload, o
           </Button>
           {canUpload && (
             <Button icon={UploadCloud} onClick={onReupload}>
-              Re-upload course package
+              Re-upload course folder
             </Button>
           )}
         </>

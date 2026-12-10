@@ -24,7 +24,9 @@ const here = dirname(fileURLToPath(import.meta.url))
 
 function dc(args: string[], input?: string | Buffer): Buffer {
   return execFileSync('docker', ['compose', '-p', devProject(), '-f', 'compose.yaml', '-f', 'compose.dev.yaml', ...args], {
-    cwd: REPO_ROOT, input, maxBuffer: 64 * 1024 * 1024,
+    cwd: REPO_ROOT,
+    input,
+    maxBuffer: 64 * 1024 * 1024,
   })
 }
 function session(email: string): string {
@@ -34,17 +36,52 @@ function session(email: string): string {
   return m[1]
 }
 function superEmail(): string {
-  const out = dc(['exec', '-T', 'postgres', 'sh', '-c',
-    'PGPASSWORD="$POSTGRES_PASSWORD" psql -At -U "$POSTGRES_USER" -d "$MAIN_DB_NAME" -c "select email from users where role=\'super_admin\' order by created_at limit 1"']).toString()
+  const out = dc([
+    'exec',
+    '-T',
+    'postgres',
+    'sh',
+    '-c',
+    'PGPASSWORD="$POSTGRES_PASSWORD" psql -At -U "$POSTGRES_USER" -d "$MAIN_DB_NAME" -c "select email from users where role=\'super_admin\' order by created_at limit 1"',
+  ]).toString()
   return out.trim().split('\n')[0]
 }
 const cookieState = (value: string) => ({
-  cookies: [{ name: 'abet_session', value, domain: new URL(BASE_URL).hostname, path: '/', expires: Math.floor(Date.now() / 1000) + 3600, httpOnly: true, secure: false, sameSite: 'Lax' as const }],
+  cookies: [
+    {
+      name: 'abet_session',
+      value,
+      domain: new URL(BASE_URL).hostname,
+      path: '/',
+      expires: Math.floor(Date.now() / 1000) + 3600,
+      httpOnly: true,
+      secure: false,
+      sameSite: 'Lax' as const,
+    },
+  ],
   origins: [],
 })
 /** One PDF page as PNG (poppler runs in the portfolio container). */
 function pagePng(pdf: Buffer, page: number): Buffer {
-  return dc(['exec', '-T', 'portfolio-service', 'pdftocairo', '-png', '-r', '70', '-f', String(page), '-l', String(page), '-singlefile', '-', '-'], pdf)
+  return dc(
+    [
+      'exec',
+      '-T',
+      'portfolio-service',
+      'pdftocairo',
+      '-png',
+      '-r',
+      '70',
+      '-f',
+      String(page),
+      '-l',
+      String(page),
+      '-singlefile',
+      '-',
+      '-',
+    ],
+    pdf,
+  )
 }
 
 function addDir(zip: JSZip, dir: string, prefix: string) {
@@ -65,7 +102,12 @@ async function pkg(opts: { xlsx?: Buffer; only?: boolean; skipGrades?: boolean }
   return zip.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' })
 }
 
-interface Issue { severity: string; code: string; description: string; location: string }
+interface Issue {
+  severity: string
+  code: string
+  description: string
+  location: string
+}
 let sup: APIRequestContext
 let superSession = ''
 let tmp = ''
@@ -78,12 +120,19 @@ const variants: Record<string, Buffer> = {}
 const pdfs: Record<string, Buffer> = {}
 
 async function offering(year: number, semester: number, name = `Elementary Data Literacy ${tag}`) {
-  const o = await json(await sup.post(`${MAIN_API}/offerings`, { data: { course_code: COURSE, course_name: name, curriculum_id: curr.id, academic_year: year, semester } }), 201)
+  const o = await json(
+    await sup.post(`${MAIN_API}/offerings`, {
+      data: { course_code: COURSE, course_name: name, curriculum_id: curr.id, academic_year: year, semester },
+    }),
+    201,
+  )
   created.push(o.id)
   return o.id as string
 }
 async function submit(id: string, zip: Buffer) {
-  return sup.post(`${MAIN_API}/offerings/${id}/submissions`, { multipart: { file: { name: 'pkg.zip', mimeType: 'application/zip', buffer: zip } } })
+  return sup.post(`${MAIN_API}/offerings/${id}/submissions`, {
+    multipart: { file: { name: 'pkg.zip', mimeType: 'application/zip', buffer: zip } },
+  })
 }
 async function row(year: number) {
   const list = await json(await sup.get(`${MAIN_API}/portfolios?academic_year=${year}&curriculum_id=${curr.id}`), 200)
@@ -95,7 +144,9 @@ async function generate(id: string, year: number, zip: Buffer): Promise<Buffer> 
   const text = await res.text()
   expect(res.status(), text).toBe(201)
   if (JSON.parse(text).status === 'invalid') throw new Error(`rejected: ${JSON.stringify(JSON.parse(text).issues)}`)
-  await expect.poll(async () => (await row(year)).latest_submission.status, { timeout: 8 * 60_000, intervals: [5000] }).toMatch(/generated|failed|invalid/)
+  await expect
+    .poll(async () => (await row(year)).latest_submission.status, { timeout: 8 * 60_000, intervals: [5000] })
+    .toMatch(/generated|failed|invalid/)
   expect((await row(year)).latest_submission.status).toBe('generated')
   const pdf = await sup.get(`${MAIN_API}/offerings/${id}/portfolio.pdf`)
   expect(pdf.status()).toBe(200)
@@ -114,7 +165,10 @@ test.beforeAll(async () => {
   before = await json(await sup.get(INST), 200)
   tplBefore = await json(await sup.get(TPL), 200)
   dept = await json(await sup.post(`${MAIN_API}/departments`, { data: { code: tag, name: `T13 Dept ${tag}` } }), 201)
-  curr = await json(await sup.post(`${MAIN_API}/curricula`, { data: { code: tag, name: `T13 Curr ${tag}`, department_id: dept.id } }), 201)
+  curr = await json(
+    await sup.post(`${MAIN_API}/curricula`, { data: { code: tag, name: `T13 Curr ${tag}`, department_id: dept.id } }),
+    201,
+  )
 })
 test.afterAll(async () => {
   if (!sup) return
@@ -129,7 +183,12 @@ test.afterAll(async () => {
 
 test('institution API: non-super 403 over HTTP, super saves + trims, 201 chars -> 400', async () => {
   const mail = `t13-${tag.toLowerCase()}@chula.ac.th`
-  const u = await json(await sup.post(`${MAIN_API}/users`, { data: { email: mail, role: 'instructor', department_id: dept.id, curriculum_id: curr.id } }), 201)
+  const u = await json(
+    await sup.post(`${MAIN_API}/users`, {
+      data: { email: mail, role: 'instructor', department_id: dept.id, curriculum_id: curr.id },
+    }),
+    201,
+  )
   try {
     const ictx = await request.newContext({ baseURL: BASE_URL, storageState: cookieState(session(mail)) })
     expect((await ictx.get(INST)).status()).toBe(403)
@@ -141,7 +200,10 @@ test('institution API: non-super 403 over HTTP, super saves + trims, 201 chars -
   } finally {
     await sup.delete(`${MAIN_API}/users/${u.id}`).catch(() => undefined)
   }
-  expect(await json(await sup.put(INST, { data: { university_name: `  ${UNI}  `, school_name: ` ${SCH} ` } }), 200)).toEqual({ university_name: UNI, school_name: SCH })
+  expect(await json(await sup.put(INST, { data: { university_name: `  ${UNI}  `, school_name: ` ${SCH} ` } }), 200)).toEqual({
+    university_name: UNI,
+    school_name: SCH,
+  })
   expect(await json(await sup.get(INST), 200)).toEqual({ university_name: UNI, school_name: SCH })
   expect((await sup.put(INST, { data: { university_name: 'x'.repeat(201), school_name: '' } })).status()).toBe(400)
 })
@@ -158,7 +220,10 @@ test('UI: Institution card saves and persists', async ({ browser }) => {
   await page.reload()
   await expect(page.getByLabel('School name')).toHaveValue(`${SCH} UI`)
   await expect(page.getByText('01-meta/metadata.xlsx')).toBeVisible()
-  if (SHOTS) { mkdirSync(SHOTS, { recursive: true }); await page.screenshot({ path: `${SHOTS}/01-system-config.png` }) }
+  if (SHOTS) {
+    mkdirSync(SHOTS, { recursive: true })
+    await page.screenshot({ path: `${SHOTS}/01-system-config.png` })
+  }
   await json(await sup.put(INST, { data: { university_name: UNI, school_name: SCH } }), 200)
   await ctx.close()
 })
@@ -192,7 +257,9 @@ test('build: example metadata -> Generated; DB name, semester label, university/
     writeFileSync(join(SHOTS, 'good.pdf'), pdfs.good)
     writeFileSync(join(SHOTS, 'pdf-page-1.png'), pagePng(pdfs.good, 1))
     // the page with the CLO x SO table
-    const so = [...Array(Math.min(pdfPages(pdfs.good), 12)).keys()].map((i) => i + 1).find((p) => pdfText(pdfs.good, p, p).includes('SO5'))
+    const so = [...Array(Math.min(pdfPages(pdfs.good), 12)).keys()]
+      .map((i) => i + 1)
+      .find((p) => pdfText(pdfs.good, p, p).includes('SO5'))
     writeFileSync(join(SHOTS, `pdf-page-${so ?? 2}.png`), pagePng(pdfs.good, so ?? 2))
   }
 })
@@ -242,7 +309,7 @@ test('screenshot: issues modal for a bad xlsx', async ({ browser }) => {
   expect((await submit(id, await pkg({ xlsx: variants.sum90 }))).status()).toBe(201)
   await page.goto('/portfolios?year=2029')
   await page.getByRole('button', { name: 'View Processing Errors' }).first().click()
-  await expect(page.getByRole('dialog', { name: 'Problems found in the course package' })).toBeVisible()
+  await expect(page.getByRole('dialog', { name: 'Problems found in the course folder' })).toBeVisible()
   await page.screenshot({ path: `${SHOTS}/02-issues-bad-xlsx.png` })
   await ctx.close()
 })

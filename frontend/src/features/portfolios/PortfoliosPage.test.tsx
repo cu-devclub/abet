@@ -30,8 +30,24 @@ const row = (over: Partial<PortfolioRow>): PortfolioRow => ({
 })
 
 const issues: Issue[] = [
-  { severity: 'warning', stage: 'naming', code: 'W_NAME', title: 'Odd file name', description: 'd', location: 'a/b', suggested_fix: '' },
-  { severity: 'error', stage: 'missing', code: 'E_MISSING', title: 'Missing syllabus', description: 'Syllabus not found', location: 'root/', suggested_fix: 'Add syllabus.pdf' },
+  {
+    severity: 'warning',
+    stage: 'naming',
+    code: 'W_NAME',
+    title: 'Odd file name',
+    description: 'd',
+    location: 'a/b',
+    suggested_fix: '',
+  },
+  {
+    severity: 'error',
+    stage: 'missing',
+    code: 'E_MISSING',
+    title: 'Missing syllabus',
+    description: 'Syllabus not found',
+    location: 'root/',
+    suggested_fix: 'Add syllabus.pdf',
+  },
 ]
 
 function setup(rows: PortfolioRow[]) {
@@ -83,7 +99,7 @@ describe('PortfoliosPage', () => {
 
     const none = tableRow('2301170')
     expect(within(none).getByText('No Files')).toBeInTheDocument()
-    expect(within(none).getByRole('button', { name: 'Upload course package' })).toBeInTheDocument()
+    expect(within(none).getByRole('button', { name: 'Upload course folder' })).toBeInTheDocument()
     expect(within(none).queryByRole('button', { name: /Download/ })).not.toBeInTheDocument()
 
     const generated = tableRow('2301107')
@@ -94,7 +110,7 @@ describe('PortfoliosPage', () => {
     const failed = tableRow('2301263')
     expect(within(failed).getByText('Failed')).toBeInTheDocument()
     expect(within(failed).queryByRole('button', { name: /Download 2301263/ })).not.toBeInTheDocument()
-    expect(within(failed).getByRole('button', { name: 'Re-upload course package' })).toBeInTheDocument()
+    expect(within(failed).getByRole('button', { name: 'Re-upload course folder' })).toBeInTheDocument()
   })
 
   it('opens the issues modal from a failed badge with errors listed before warnings', async () => {
@@ -106,16 +122,20 @@ describe('PortfoliosPage', () => {
     ])
     renderApp(<PortfoliosPage />, '/portfolios')
     // the only department/curriculum is auto-selected first; wait so the refetch does not close the dialog
-    await waitFor(() => expect(calls.some((c) => c.key === 'GET /portfolios' && c.url.searchParams.has('department_id'))).toBe(true))
+    await waitFor(() =>
+      expect(calls.some((c) => c.key === 'GET /portfolios' && c.url.searchParams.has('department_id'))).toBe(true),
+    )
     await screen.findByText('Computer Programming')
 
     await user.click(screen.getByTitle('Click to view processing errors'))
-    const dialog = await screen.findByRole('dialog', { name: 'Problems found in the course package' })
+    const dialog = await screen.findByRole('dialog', { name: 'Problems found in the course folder' })
     await within(dialog).findByText('Missing syllabus')
 
-    const titles = within(dialog).getAllByText(/Missing syllabus|Odd file name/).map((n) => n.textContent)
+    const titles = within(dialog)
+      .getAllByText(/Missing syllabus|Odd file name/)
+      .map((n) => n.textContent)
     expect(titles).toEqual(['Missing syllabus', 'Odd file name'])
-    expect(within(dialog).getByRole('button', { name: 'Re-upload course package' })).toBeInTheDocument()
+    expect(within(dialog).getByRole('button', { name: 'Re-upload course folder' })).toBeInTheDocument()
 
     await user.click(within(dialog).getByRole('button', { name: 'Expand All' }))
     expect(within(dialog).getByText('Add syllabus.pdf')).toBeInTheDocument()
@@ -125,9 +145,7 @@ describe('PortfoliosPage', () => {
   it('polls while something is queued or processing', async () => {
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'], shouldAdvanceTime: true })
     try {
-      const { calls } = setup([
-        row({ latest_submission: { ...baseSubmission, id: 's9', status: 'processing', error_count: 0 } }),
-      ])
+      const { calls } = setup([row({ latest_submission: { ...baseSubmission, id: 's9', status: 'processing', error_count: 0 } })])
       renderApp(<PortfoliosPage />, '/portfolios')
       await screen.findByText(/^Processing/)
       const before = calls.filter((c) => c.key === 'GET /portfolios').length

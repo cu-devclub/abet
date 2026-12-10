@@ -50,7 +50,13 @@ export function OfferingFormModal({ offering, departments, curricula, defaults, 
       return
     }
     setError('')
-    const input = { course_code: code.trim().toUpperCase(), course_name: name.trim(), curriculum_id: curriculumId, academic_year: year, semester }
+    const input = {
+      course_code: code.trim().toUpperCase(),
+      course_name: name.trim(),
+      curriculum_id: curriculumId,
+      academic_year: year,
+      semester,
+    }
     try {
       await update.mutateAsync({ id: offering.id, ...input })
       toast.success(`Updated course ${input.course_code}.`)
@@ -67,7 +73,12 @@ export function OfferingFormModal({ offering, departments, curricula, defaults, 
       title="Edit course"
       footer={
         <div className="flex items-center justify-between w-full">
-          <Button variant="dangerSoft" icon={Trash2} onClick={() => onDelete(offering)} title="Delete this course and its uploaded packages">
+          <Button
+            variant="dangerSoft"
+            icon={Trash2}
+            onClick={() => onDelete(offering)}
+            title="Delete this course and its uploaded course folders"
+          >
             Delete course
           </Button>
           <div className="flex items-center gap-2">
