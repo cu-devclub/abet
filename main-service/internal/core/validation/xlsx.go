@@ -358,32 +358,31 @@ func (v *validator) checkAssessment(s *sheet) {
 	}
 }
 
-// checkGrading enforces the grading-method rules: the S/U block (the second "Criteria-reference grading" header) is
-// exclusive; otherwise the A-F block and the norm-referenced "Yes" may be combined as a hybrid. An A-F block is
-// complete when it has 'Otherwise' or every grade has a threshold, and partial otherwise. A partial block needs
-// Norm-referenced = Yes (the blank grades are graded by norm, so the filled ones must be the top grades without gaps);
-// a complete block leaves nothing for norm. The optional "Remarks on assessment" row and the how-to rows below the
-// table are free text; they never count as a method or a grade.
+// checkGrading enforces "exactly one grading method": the A-F block, the norm-referenced "Yes" or the S/U block
+// (the first and second "Criteria-reference grading" headers). The optional "Remarks on assessment" row and the
+// how-to rows below the table are free text; they never count as a method or a grade.
 func (v *validator) checkGrading(s *sheet) {
+	type method struct{ name, ref string }
+	var methods []method
 	blocks, invalid := 0, false
-	var af, su gradeBlock
-	normRef := ""
 	for r := range s.rows {
 		a := s.cell(r, 0)
 		switch key := norm(a); {
 		case key == "criteriareferencegrading":
 			blocks++
-			gb := v.checkGradeBlock(s, r)
-			invalid = invalid || gb.bad
-			if blocks == 1 {
-				af = gb
-			} else if su.filledRef == "" {
-				su = gb
+			ref, bad := v.checkGradeBlock(s, r)
+			invalid = invalid || bad
+			if ref != "" {
+				name := "criteria-reference (A-F)"
+				if blocks > 1 {
+					name = "S/U"
+				}
+				methods = append(methods, method{name, ref})
 			}
 		case key == "normreferencedgrading":
 			switch strings.ToLower(s.cell(r, 1)) {
 			case "yes":
-				normRef = s.ref(r, 1)
+				methods = append(methods, method{"norm-referenced", s.ref(r, 1)})
 			case "", "no", "yes / no": // "Yes / No" is the placeholder of old templates
 			default:
 				invalid = true
@@ -391,31 +390,16 @@ func (v *validator) checkGrading(s *sheet) {
 			}
 		}
 	}
-	afFilled := af.filledRef != ""
 	switch {
 	case blocks == 0:
 		v.addErr(CodeGradingInvalid, fmt.Sprintf("Sheet '%s': block 'Criteria-reference grading' not found", s.name), s.name)
-	case su.filledRef != "" && (afFilled || normRef != ""):
+	case len(methods) > 1:
 		var parts []string
-		if afFilled {
-			parts = append(parts, fmt.Sprintf("criteria-reference (A-F) (%s)", af.filledRef))
+		for _, m := range methods {
+			parts = append(parts, fmt.Sprintf("%s (%s)", m.name, m.ref))
 		}
-		if normRef != "" {
-			parts = append(parts, fmt.Sprintf("norm-referenced (%s)", normRef))
-		}
-		parts = append(parts, fmt.Sprintf("S/U (%s)", su.filledRef))
-		v.addErr(CodeGradingMultiple, fmt.Sprintf("Sheet '%s': S/U grading cannot be combined with A-F or norm-referenced grading, found %s. Use 'Remarks on assessment' to explain a mixed rule", s.name, strings.Join(parts, " and ")), su.filledRef)
-	case afFilled && !af.bad:
-		complete := af.otherwise || af.filled == af.total
-		switch {
-		case !complete && normRef == "":
-			v.addErr(CodeGradingIncomplete, fmt.Sprintf("Sheet '%s': the A-F grades are only partly filled (%s). Fill in the remaining grades or add 'Otherwise', or set Norm-referenced grading = Yes so the rest are graded by norm", s.name, af.filledRef), af.filledRef)
-		case complete && normRef != "":
-			v.addErr(CodeGradingNormUnused, fmt.Sprintf("%s: Norm-referenced grading is Yes but the A-F grades are complete, so no grades are left for norm-referenced grading. Leave the lower grades blank or set Norm-referenced grading to No", normRef), normRef)
-		case !complete && af.gapRef != "":
-			v.addErr(CodeGradingInvalid, fmt.Sprintf("%s: with norm-referenced grading the filled A-F grades must be the top grades with no gaps (e.g. A, B), but %s is blank above it", af.gapRef, af.gapGrade), af.gapRef)
-		}
-	case !afFilled && normRef == "" && su.filledRef == "" && !invalid:
+		v.addErr(CodeGradingMultiple, fmt.Sprintf("Sheet '%s': fill in only one grading method, found %s. Use 'Remarks on assessment' to explain a mixed rule", s.name, strings.Join(parts, " and ")), methods[1].ref)
+	case len(methods) == 0 && !invalid:
 		v.addErr(CodeGradingEmpty, fmt.Sprintf("Sheet '%s': fill in at least one grading method", s.name), s.name)
 	}
 }
@@ -425,56 +409,36 @@ func gradingFreeText(label string) bool {
 	return strings.HasPrefix(norm(label), "remarksonassessment") || strings.HasPrefix(strings.TrimSpace(label), "\u0e27\u0e34\u0e18\u0e35\u0e01\u0e23\u0e2d\u0e01\u0e02\u0e49\u0e2d\u0e21\u0e39\u0e25")
 }
 
-// gradeBlock summarises one "Criteria-reference grading" block.
-type gradeBlock struct {
-	filledRef string // cell of the first filled threshold ("" when the block is empty)
-	bad       bool   // an error was already reported for the block
-	total     int    // grade rows
-	filled    int    // grade rows with a threshold
-	otherwise bool   // 'Otherwise' is filled
-	gapRef    string // first filled threshold below a blank grade ("" when the filled grades are a top prefix)
-	gapGrade  string // the blank grade above gapRef
-}
-
-// checkGradeBlock validates the grade rows under a "Criteria-reference grading" header row.
-func (v *validator) checkGradeBlock(s *sheet, header int) (gb gradeBlock) {
+// checkGradeBlock validates the grade rows under a "Criteria-reference grading" header row. It returns the cell of
+// the first filled threshold ("" when the block is empty) and whether an error was found.
+func (v *validator) checkGradeBlock(s *sheet, header int) (filledRef string, bad bool) {
 	lastFilled := -1
-	blank := ""
 	for r := header + 1; r < len(s.rows) && s.cell(r, 0) != "" && !gradingFreeText(s.cell(r, 0)); r++ {
-		gb.total++
 		th := s.cell(r, 1)
 		if th == "" {
-			if blank == "" {
-				blank = s.cell(r, 0)
-			}
 			continue
 		}
-		gb.filled++
-		if gb.filledRef == "" {
-			gb.filledRef = s.ref(r, 1)
-		}
-		if blank != "" && gb.gapRef == "" {
-			gb.gapRef, gb.gapGrade = s.ref(r, 1), blank
+		if filledRef == "" {
+			filledRef = s.ref(r, 1)
 		}
 		if strings.EqualFold(th, "otherwise") {
 			lastFilled = r
-			gb.otherwise = true
 			continue
 		}
 		t := strings.TrimSpace(strings.TrimPrefix(th, ">="))
 		if f, err := strconv.ParseFloat(t, 64); err != nil || f < 0 || f > 100 {
-			gb.bad = true
+			bad = true
 			v.addErr(CodeGradingInvalid, fmt.Sprintf("%s: threshold '%s' must be a number from 0 to 100 or 'Otherwise'", s.ref(r, 1), th), s.ref(r, 1))
 		}
 	}
 	if lastFilled >= 0 {
 		for r := lastFilled + 1; r < len(s.rows) && s.cell(r, 0) != "" && !gradingFreeText(s.cell(r, 0)); r++ {
 			if s.cell(r, 1) != "" {
-				gb.bad = true
+				bad = true
 				v.addErr(CodeGradingInvalid, fmt.Sprintf("%s: 'Otherwise' must be the last grade", s.ref(lastFilled, 1)), s.ref(lastFilled, 1))
 				break
 			}
 		}
 	}
-	return gb
+	return filledRef, bad
 }

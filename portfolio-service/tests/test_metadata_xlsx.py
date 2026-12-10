@@ -136,7 +136,6 @@ def test_assessment_must_be_integer(tmp_path):
 
 SU_BLOCK = [("Criteria-reference grading", ">= Threshold"), ("S", 70.0), ("U", "Otherwise")]
 CRIT_BLOCK = [("Criteria-reference grading", ">= Threshold"), ("A", 85.0), ("B", 70.0), ("F", "Otherwise")]
-HYBRID_BLOCK = [("Criteria-reference grading", ">= Threshold"), ("A", 85.0), ("B", 75.0), ("C", None), ("D", None), ("F", None)]
 EMPTY_SU = [("Criteria-reference grading", ">= Threshold"), ("S", None), ("U", None)]
 REMARK = ("Remarks on assessment (if any)", "A requires at least 80. Below 40 is F. \u0e17\u0e14\u0e2a\u0e2d\u0e1a & 50%")
 HOWTO = [("\u0e27\u0e34\u0e18\u0e35\u0e01\u0e23\u0e2d\u0e01\u0e02\u0e49\u0e2d\u0e21\u0e39\u0e25: ", None), (None, "(x) fill rows 2-8")]
@@ -165,51 +164,13 @@ def test_grading_old_yes_no_placeholder_still_ok(tmp_path):
 
 
 @pytest.mark.parametrize("kw", [
+    dict(crit=CRIT_BLOCK, norm="Yes"),
     dict(crit=CRIT_BLOCK, su=SU_BLOCK),
     dict(norm="Yes", su=SU_BLOCK),
     dict(crit=CRIT_BLOCK, norm="Yes", su=SU_BLOCK),
-    dict(crit=HYBRID_BLOCK, norm="Yes", su=SU_BLOCK),
-    dict(crit=HYBRID_BLOCK, su=SU_BLOCK),
 ])
-def test_grading_su_is_exclusive(tmp_path, kw):
-    assert "S/U grading cannot be combined" in errors_of(make(tmp_path, grading=sheet_grading(**kw)))
-
-
-def test_grading_hybrid_ok(tmp_path):
-    m = parse_metadata(make(tmp_path, grading=sheet_grading(crit=HYBRID_BLOCK, norm="Yes")))
-    assert m.criteria == [("A", ">= 85"), ("B", ">= 75")] and m.norm_referenced and m.norm_grades == ["C", "D", "F"]
-    tex = build_grading_tex(m)
-    assert ">= 85" in tex and "Remaining grades (C--F) are assigned by norm-referenced grading." in tex
-
-
-def test_grading_hybrid_single_remaining_grade(tmp_path):
-    crit = [("Criteria-reference grading", ">= Threshold"), ("A", 85.0), ("B", 75.0), ("F", None)]
-    m = parse_metadata(make(tmp_path, grading=sheet_grading(crit=crit, norm="Yes")))
-    assert m.norm_grades == ["F"] and "Remaining grades (F) are" in build_grading_tex(m)
-
-
-def test_grading_every_row_filled_is_complete(tmp_path):
-    crit = [("Criteria-reference grading", ">= Threshold"), ("A", 85.0), ("F", 0.0)]
-    m = parse_metadata(make(tmp_path, grading=sheet_grading(crit=crit)))
-    assert m.criteria == [("A", ">= 85"), ("F", ">= 0")] and m.norm_grades == []
-    assert "no grades are left" in errors_of(make(tmp_path, grading=sheet_grading(crit=crit, norm="Yes")))
-
-
-@pytest.mark.parametrize("norm", [None, "No", "Yes / No"])
-def test_grading_partial_without_norm_error(tmp_path, norm):
-    msg = errors_of(make(tmp_path, grading=sheet_grading(crit=HYBRID_BLOCK, norm=norm)))
-    assert "only partly filled" in msg and "Norm-referenced grading = Yes" in msg and "grading!B2" in msg
-
-
-def test_grading_complete_with_norm_error(tmp_path):
-    msg = errors_of(make(tmp_path, grading=sheet_grading(crit=CRIT_BLOCK, norm="Yes")))
-    assert "no grades are left for norm-referenced grading" in msg
-
-
-def test_grading_hybrid_gap_error(tmp_path):
-    gap = [("Criteria-reference grading", ">= Threshold"), ("A", 85.0), ("B", None), ("C", None), ("D", 50.0), ("F", None)]
-    msg = errors_of(make(tmp_path, grading=sheet_grading(crit=gap, norm="Yes")))
-    assert "grading!B5" in msg and "top grades with no gaps" in msg and "B is blank above it" in msg
+def test_grading_two_methods_error(tmp_path, kw):
+    assert "fill in only one grading method" in errors_of(make(tmp_path, grading=sheet_grading(**kw)))
 
 
 def test_grading_remark_is_parsed_and_printed(tmp_path):
