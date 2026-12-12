@@ -39,6 +39,23 @@ export const router = createBrowserRouter([
             element: <RequireCapability capability="manage_system" />,
             children: [{ path: '/config', lazy: async () => ({ Component: (await import('../features/config/ConfigPage')).ConfigPage }) }],
           },
+          {
+            path: '/guide',
+            children: [
+              {
+                lazy: async () => ({ Component: (await import('../features/guide/GuideLayout')).GuideLayout }),
+                children: [
+                  { index: true, lazy: async () => ({ Component: (await import('../features/guide/GuideListPage')).GuideListPage }) },
+                  {
+                    path: 'troubleshooting',
+                    lazy: async () => ({ Component: (await import('../features/guide/TroubleshootingPage')).TroubleshootingPage }),
+                  },
+                  { path: 'reference', lazy: async () => ({ Component: (await import('../features/guide/ReferencePage')).ReferencePage }) },
+                ],
+              },
+              { path: ':slug', lazy: async () => ({ Component: (await import('../features/guide/GuideDetailPage')).GuideDetailPage }) },
+            ],
+          },
         ],
       },
     ],

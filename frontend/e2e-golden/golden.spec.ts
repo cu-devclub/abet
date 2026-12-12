@@ -106,6 +106,39 @@ test.describe('Other pages', () => {
     await shot(page, 'system-config', missed)
   })
 
+  test('User Guide: how-to guides', async ({ page }) => {
+    const missed = await open(page, 'instructor', '/guide')
+    await expect(page.getByRole('link', { name: /Upload a course folder/ })).toBeVisible()
+    await shot(page, 'guide-list-instructor', missed)
+  })
+
+  test('User Guide: a guide with steps', async ({ page }) => {
+    const missed = await open(page, 'instructor', '/guide/find-course')
+    await expect(page.getByRole('heading', { name: 'Find your course' })).toBeVisible()
+    await expect(page.getByRole('img').first()).toBeVisible()
+    await shot(page, 'guide-detail', missed)
+  })
+
+  test('User Guide: troubleshooting', async ({ page }) => {
+    const missed = await open(page, 'admin', '/guide/troubleshooting')
+    await expect(page.getByText('Access Denied: Insufficient Permissions')).toBeVisible()
+    await shot(page, 'guide-troubleshooting-admin', missed)
+  })
+
+  test('User Guide: troubleshooting search', async ({ page }) => {
+    const missed = await open(page, 'admin', '/guide/troubleshooting')
+    await page.getByRole('textbox', { name: /Search problems/ }).fill('import')
+    await expect(page.getByText('No matching problems')).toHaveCount(0)
+    await expect(page.getByRole('heading', { name: 'Covers' })).toHaveCount(0)
+    await shot(page, 'guide-troubleshooting-search', missed)
+  })
+
+  test('User Guide: reference', async ({ page }) => {
+    const missed = await open(page, 'instructor', '/guide/reference')
+    await expect(page.getByRole('heading', { name: 'Course folder names' })).toBeVisible()
+    await shot(page, 'guide-reference-instructor', missed)
+  })
+
   test('sidebar expanded', async ({ page }) => {
     const missed = await open(page, 'super', '/portfolios', { collapsed: false })
     await expect(page.getByRole('button', { name: 'Collapse sidebar' })).toBeVisible()

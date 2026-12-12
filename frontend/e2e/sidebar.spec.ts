@@ -1,12 +1,12 @@
 import { expect, test } from '@playwright/test'
 import { statePath, type RoleKey } from './env.ts'
 
-const ALL = ['Course Portfolios', 'Course Management', 'Cover Page', 'Users Management', 'Departments', 'Curriculums']
+const ALL = ['Course Portfolios', 'Course Management', 'Cover Page', 'Users Management', 'Departments', 'Curriculums', 'User Guide']
 const EXPECTED: Record<string, { role: RoleKey; items: string[] }> = {
   'super admin': { role: 'super', items: ALL },
-  admin: { role: 'admin', items: ['Course Portfolios', 'Course Management', 'Cover Page', 'Users Management'] },
-  instructor: { role: 'instructor', items: ['Course Portfolios'] },
-  staff: { role: 'staff', items: ['Course Portfolios'] },
+  admin: { role: 'admin', items: ['Course Portfolios', 'Course Management', 'Cover Page', 'Users Management', 'User Guide'] },
+  instructor: { role: 'instructor', items: ['Course Portfolios', 'User Guide'] },
+  staff: { role: 'staff', items: ['Course Portfolios', 'User Guide'] },
 }
 
 for (const [label, { role, items }] of Object.entries(EXPECTED)) {
@@ -23,7 +23,7 @@ for (const [label, { role, items }] of Object.entries(EXPECTED)) {
       }
     })
 
-    if (items.length === 1) {
+    if (!items.includes('Users Management')) {
       test('is bounced from admin pages (403 view → not-found/portfolios)', async ({ page }) => {
         await page.goto('/users')
         await expect(page.getByRole('heading', { name: 'Users', exact: true })).toHaveCount(0)

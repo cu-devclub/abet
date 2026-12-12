@@ -16,7 +16,7 @@ const shot = async (page: Page, name: string) => {
 const tag = `T11${Date.now().toString(36).toUpperCase()}`
 const mail = (kind: string) => `t11-${kind}-${tag.toLowerCase()}@chula.ac.th`
 const EMAILS = { admin: mail('admin'), instructor: mail('instr'), staff: mail('staff') }
-const ALL = ['Course Portfolios', 'Course Management', 'Cover Page', 'Users Management', 'Departments', 'Curriculums']
+const ALL = ['Course Portfolios', 'Course Management', 'Cover Page', 'Users Management', 'Departments', 'Curriculums', 'User Guide']
 
 /** `abet_session` cookie for a provisioned user, exactly like `make dev-session`. */
 function session(email: string): string {
@@ -128,7 +128,7 @@ test('act as admin → instructor → staff directly, then Back to Super Admin',
   await actAs(page, 'Admin', EMAILS.admin)
   await expect(bannerOf(page)).toContainText('dev testing as')
   expect(await actAsCookie(ctx)).toBeTruthy()
-  expect(await menus(page)).toEqual(['Course Portfolios', 'Course Management', 'Cover Page', 'Users Management'])
+  expect(await menus(page)).toEqual(['Course Portfolios', 'Course Management', 'Cover Page', 'Users Management', 'User Guide'])
   const me = await json(await page.request.get(`${MAIN_API}/me`), 200)
   expect(me.user.email).toBe(EMAILS.admin)
   expect(me.act_as.available).toBe(true)
@@ -146,12 +146,12 @@ test('act as admin → instructor → staff directly, then Back to Super Admin',
   expect((await page.request.post(`${MAIN_API}/departments`, { data: { code: 'ZZNOPE', name: 'x' } })).status()).toBe(403) // no manage_org
 
   await actAs(page, 'Instructor', EMAILS.instructor) // direct switch, no Back in between
-  expect(await menus(page)).toEqual(['Course Portfolios'])
+  expect(await menus(page)).toEqual(['Course Portfolios', 'User Guide'])
   await shot(page, '03-banner-as-instructor')
   expect((await page.request.get(`${MAIN_API}/users`)).status()).toBe(403)
 
   await actAs(page, 'Staff', EMAILS.staff)
-  expect(await menus(page)).toEqual(['Course Portfolios'])
+  expect(await menus(page)).toEqual(['Course Portfolios', 'User Guide'])
   await shot(page, '04-banner-as-staff')
 
   await page.getByRole('button', { name: 'Back to Super Admin' }).click()

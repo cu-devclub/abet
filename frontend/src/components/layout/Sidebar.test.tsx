@@ -11,20 +11,20 @@ beforeEach(() => {
 const navLabels = () => screen.getAllByRole('link').map((a) => a.textContent)
 
 describe('Sidebar', () => {
-  it('shows only the portfolio page to instructors', () => {
+  it('shows only the portfolio page and the guide to instructors', () => {
     renderApp(<Sidebar me={makeMe('instructor')} />)
-    expect(navLabels()).toEqual(['Course Portfolios'])
+    expect(navLabels()).toEqual(['Course Portfolios', 'User Guide'])
     expect(screen.getByText('instructor')).toBeInTheDocument()
   })
 
   it('adds management pages for admins but not departments/curriculums', () => {
     renderApp(<Sidebar me={makeMe('admin')} />)
-    expect(navLabels()).toEqual(['Course Portfolios', 'Course Management', 'Cover Page', 'Users Management'])
+    expect(navLabels()).toEqual(['Course Portfolios', 'Course Management', 'Cover Page', 'Users Management', 'User Guide'])
   })
 
   it('shows everything to super admins', () => {
     renderApp(<Sidebar me={makeMe('super_admin')} />)
-    expect(navLabels()).toEqual(['Course Portfolios', 'Course Management', 'Cover Page', 'Users Management', 'Departments', 'Curriculums', 'System Config'])
+    expect(navLabels()).toEqual(['Course Portfolios', 'Course Management', 'Cover Page', 'Users Management', 'Departments', 'Curriculums', 'System Config', 'User Guide'])
   })
 
   it('persists the collapsed state', async () => {

@@ -1,6 +1,6 @@
 import { useState, type ElementType } from 'react'
 import { NavLink, useNavigate } from 'react-router'
-import { BookMarked, BookOpen, Building2, ChevronLeft, ChevronRight, GraduationCap, Layers, LogOut, Settings, Users } from 'lucide-react'
+import { BookMarked, BookOpen, Building2, ChevronLeft, ChevronRight, GraduationCap, Layers, LifeBuoy, LogOut, Settings, Users } from 'lucide-react'
 import { cn } from '../../lib/cn'
 import { displayName, roleLabel } from '../../lib/format'
 import { useLogout } from '../../features/auth/api'
@@ -25,6 +25,7 @@ const NAV_ITEMS: NavItem[] = [
   { to: '/departments', label: 'Departments', icon: Building2, capability: 'manage_org' },
   { to: '/curricula', label: 'Curriculums', icon: GraduationCap, capability: 'manage_org' },
   { to: '/config', label: 'System Config', icon: Settings, capability: 'manage_system' },
+  { to: '/guide', label: 'User Guide', icon: LifeBuoy },
 ]
 
 const AVATAR_STYLES: Record<Role, string> = {
